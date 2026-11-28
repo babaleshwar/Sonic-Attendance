@@ -5,6 +5,7 @@
   <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
   <title>SonicAttend - Mobile Acoustic Receiver & Frequency Analyzer</title>
   <link rel="icon" type="image/png" href="/logo.png"/>
+  <script src="/sonic_codec.js"></script>
   
   <link href="https://fonts.googleapis.com" rel="preconnect"/>
   <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
@@ -246,10 +247,14 @@
     let audioCtx = null;
     let micStream = null;
     let analyserNode = null;
+    let scriptNode = null;
+    let mutedGain = null;
+    let listenTimeout = null;
     let isListening = false;
     let animFrameId = null;
     let isMarked = false;
     let isClassActive = false;
+    let recentDecodedFrames = [];
 
     function getSavedStudent() {
       let saved = JSON.parse(localStorage.getItem('current_student') || 'null');
@@ -363,12 +368,15 @@
         }
         return;
       }
+
       const btnLabel = document.getElementById('btn-sync-label');
       const btnIcon = document.getElementById('btn-sync-icon');
       const syncBtn = document.getElementById('attendanceBtn');
       const levelBar = document.getElementById('mic-level-bar');
       const levelPct = document.getElementById('mic-level-pct');
       const eqBars = document.querySelectorAll('.eq-bar');
+
+      recentDecodedFrames = [];
 
       try {
         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -388,12 +396,67 @@
           }
         });
 
-        analyserNode = audioCtx.createAnalyser();
-        analyserNode.fftSize = 2048;
-        analyserNode.smoothingTimeConstant = 0.3;
-
+        const sampleRate = audioCtx.sampleRate;
         const source = audioCtx.createMediaStreamSource(micStream);
+
+        // Analyser for visualizer level bar only
+        analyserNode = audioCtx.createAnalyser();
+        analyserNode.fftSize = 512;
+        analyserNode.smoothingTimeConstant = 0.3;
         source.connect(analyserNode);
+
+        // Handle decoded frames with 2-of-3 majority vote
+        function handleDecodedFrame(bandKey, frame) {
+          if (!isListening) return;
+          if (frame.fail) {
+            if (frame.why === "weak tone" || frame.why === "missing audio") {
+              if (msgBox) {
+                msgBox.className = 'p-3 rounded-lg bg-cyan-950/80 border border-cyan-400/50 text-xs font-mono text-center text-cyan-200 animate-pulse';
+                msgBox.innerHTML = '👂 <strong>Signal heard, decoding...</strong> (Sync tone detected, receiving FSK symbols)';
+              }
+            }
+            return;
+          }
+          if (frame.good && frame.code) {
+            recentDecodedFrames.push({ code: frame.code, bandKey: bandKey });
+            if (recentDecodedFrames.length > 5) recentDecodedFrames.shift();
+
+            // 2-of-3 vote: accept when two of the last three frames pass check digit and are equal
+            const last3 = recentDecodedFrames.slice(-3);
+            const counts = {};
+            for (const item of last3) {
+              counts[item.code] = (counts[item.code] || 0) + 1;
+              if (counts[item.code] >= 2) {
+                stopListening();
+                onCodeDecoded(item.code, item.bandKey);
+                return;
+              }
+            }
+          }
+        }
+
+        // Initialize FSK decoders across all supported bands
+        const decoders = {
+          ultra: new SonicCodec.FskDecoder(sampleRate, SonicCodec.BANDS.ultra, f => handleDecodedFrame('ultra', f)),
+          near: new SonicCodec.FskDecoder(sampleRate, SonicCodec.BANDS.near, f => handleDecodedFrame('near', f)),
+          audible: new SonicCodec.FskDecoder(sampleRate, SonicCodec.BANDS.audible, f => handleDecodedFrame('audible', f))
+        };
+
+        // Feed decoders via ScriptProcessorNode
+        scriptNode = audioCtx.createScriptProcessor(2048, 1, 1);
+        scriptNode.onaudioprocess = function (e) {
+          if (!isListening) return;
+          const input = e.inputBuffer.getChannelData(0);
+          decoders.ultra.push(input);
+          decoders.near.push(input);
+          decoders.audible.push(input);
+        };
+
+        source.connect(scriptNode);
+        mutedGain = audioCtx.createGain();
+        mutedGain.gain.setValueAtTime(0, audioCtx.currentTime);
+        scriptNode.connect(mutedGain);
+        mutedGain.connect(audioCtx.destination);
 
         isListening = true;
         syncBtn.classList.add('scale-95');
@@ -404,34 +467,21 @@
 
         if (msgBox) {
           msgBox.className = 'p-3 rounded-lg bg-cyan-950/80 border border-cyan-400/50 text-xs font-mono text-center text-cyan-200 animate-pulse';
-          msgBox.innerHTML = '👂 <strong>Listening:</strong> Analyzing room audio spectrum for ultrasonic acoustic beacon (19.25 kHz)...';
+          msgBox.innerHTML = '👂 <strong>Listening:</strong> Decoding acoustic token from room audio...';
         }
 
+        // Visualizer loop for mic level
         const bufferLength = analyserNode.frequencyBinCount;
         const dataArray = new Uint8Array(bufferLength);
-        const sampleRate = audioCtx.sampleRate;
-        const binWidth = sampleRate / analyserNode.fftSize;
 
-        // Scan full ultrasonic band (17.5 kHz - 20.5 kHz)
-        const startUltraBin = Math.max(0, Math.round(17500 / binWidth));
-        const endUltraBin = Math.min(bufferLength - 1, Math.round(20500 / binWidth));
-
-        let framesChecked = 0;
-        let detectionConfirmed = false;
-        let detectedType = '';
-
-        function checkAudio() {
-          if (!isListening) return;
-
+        function checkLevel() {
+          if (!isListening || !analyserNode) return;
           analyserNode.getByteFrequencyData(dataArray);
 
-          let sum = 0;
           let maxVal = 0;
           for (let i = 0; i < bufferLength; i++) {
-            sum += dataArray[i];
             if (dataArray[i] > maxVal) maxVal = dataArray[i];
           }
-          const avg = sum / bufferLength;
           const volumePct = Math.min(100, Math.round((maxVal / 255) * 100));
 
           if (levelBar) levelBar.style.width = volumePct + '%';
@@ -446,58 +496,24 @@
             });
           }
 
-          let ultrasonicEnergy = 0;
-          let peakBin = 0;
-          for (let b = startUltraBin; b <= endUltraBin; b++) {
-            if (dataArray[b] > ultrasonicEnergy) {
-              ultrasonicEnergy = dataArray[b];
-              peakBin = b;
-            }
-          }
-          const peakFreq = Math.round(peakBin * binWidth);
-
-          framesChecked++;
-
-          // Live spectrum status display during listening
-          if (framesChecked % 4 === 0 && msgBox) {
-            msgBox.innerHTML = `👂 <strong>Analyzing Room Audio:</strong> Ultrasonic Signal: <span class="font-bold ${ultrasonicEnergy >= 6 ? 'text-emerald-300' : 'text-cyan-300'}">${ultrasonicEnergy}</span> (Threshold: 6)`;
-          }
-
-          // STRICT ACOUSTIC VERIFICATION:
-          // Normal room background voice/fans have 0 in 17.5-20.5 kHz range.
-          // Ultrasonic energy >= 6 confirms laptop speaker acoustic beacon!
-          const isRealUltrasonicDetected = (ultrasonicEnergy >= 6 && ultrasonicEnergy > avg + 2);
-
-          if (isRealUltrasonicDetected) {
-            detectionConfirmed = true;
-            detectedType = `🤫 Inaudible Ultrasonic Beacon (${peakFreq || 19250} Hz)`;
-          }
-
-          if (detectionConfirmed) {
-            stopListening();
-            onSignalDetected(detectedType);
-            return;
-          }
-
-          // Out-of-Range Failure: If no ultrasonic carrier is heard after ~6 seconds (360 frames),
-          // FAIL! Student is outside the classroom (e.g. 3-6 rooms away) or laptop is not transmitting!
-          if (framesChecked > 360) {
-            stopListening();
-            onSignalFailed('No 19.25 kHz ultrasonic signal heard. Ensure laptop speaker volume is 75-90% and laptop is broadcasting.');
-            return;
-          }
-
-          animFrameId = requestAnimationFrame(checkAudio);
+          animFrameId = requestAnimationFrame(checkLevel);
         }
+        animFrameId = requestAnimationFrame(checkLevel);
 
-        animFrameId = requestAnimationFrame(checkAudio);
+        // 20-second timeout if no code is decoded
+        listenTimeout = setTimeout(() => {
+          if (isListening) {
+            stopListening();
+            onSignalFailed('No acoustic token decoded after 20 seconds. Ensure lecturer laptop is broadcasting and speaker volume is adequate.');
+          }
+        }, 20000);
 
       } catch (err) {
         console.warn('Microphone error:', err);
         stopListening();
         if (msgBox) {
           msgBox.className = 'p-3 rounded-lg bg-amber-950/80 border border-amber-500/50 text-xs font-mono text-center text-amber-200';
-          msgBox.innerHTML = `⚠️ <strong>Mic Note:</strong> ${err.message}<br/><div class="mt-2 flex items-center justify-center gap-2"><button type="button" onclick="promptManualCheckin()" class="px-3 py-1 bg-cyan-700 hover:bg-cyan-600 text-white font-bold rounded-lg text-xs cursor-pointer">🔑 Enter Screen Token</button><button type="button" onclick="performDirectCheckin()" class="px-3 py-1 bg-emerald-700 hover:bg-emerald-600 text-white font-bold rounded-lg text-xs cursor-pointer">⚡ Instant Check-in</button></div>`;
+          msgBox.innerHTML = `⚠️ <strong>Mic Note:</strong> ${err.message}<br/><div class="mt-2 flex items-center justify-center gap-2"><button type="button" onclick="promptManualCheckin()" class="px-3 py-1 bg-cyan-700 hover:bg-cyan-600 text-white font-bold rounded-lg text-xs cursor-pointer">🔑 Enter Screen Token</button></div>`;
         }
         showToast(err.message, 'error', 'Mic Note');
       }
@@ -505,13 +521,30 @@
 
     function stopListening() {
       isListening = false;
+      if (listenTimeout) {
+        clearTimeout(listenTimeout);
+        listenTimeout = null;
+      }
       if (animFrameId) {
         cancelAnimationFrame(animFrameId);
         animFrameId = null;
       }
+      if (scriptNode) {
+        try { scriptNode.disconnect(); } catch (e) { }
+        scriptNode.onaudioprocess = null;
+        scriptNode = null;
+      }
+      if (mutedGain) {
+        try { mutedGain.disconnect(); } catch (e) { }
+        mutedGain = null;
+      }
       if (micStream) {
-        try { micStream.getTracks().forEach(t => t.stop()); } catch(e) {}
+        try { micStream.getTracks().forEach(t => t.stop()); } catch (e) { }
         micStream = null;
+      }
+      if (audioCtx) {
+        try { audioCtx.close(); } catch (e) { }
+        audioCtx = null;
       }
     }
 
@@ -531,10 +564,10 @@
 
       if (msgBox) {
         msgBox.className = 'p-3.5 rounded-lg bg-red-950/90 border border-red-500/60 text-xs font-mono text-center text-red-200';
-        msgBox.innerHTML = `❌ <strong>ACOUSTIC SIGNAL NOT DETECTED:</strong><br/><span class="text-red-300 text-[11px]">${reason}</span><br/><div class="mt-2.5 flex items-center justify-center gap-2"><button type="button" onclick="promptManualCheckin()" class="px-3 py-1 bg-cyan-700 hover:bg-cyan-600 text-white font-bold rounded-lg text-xs cursor-pointer">🔑 Enter Screen Token</button><button type="button" onclick="performDirectCheckin()" class="px-3 py-1 bg-emerald-700 hover:bg-emerald-600 text-white font-bold rounded-lg text-xs cursor-pointer">⚡ Instant Check-in</button></div>`;
+        msgBox.innerHTML = `❌ <strong>ACOUSTIC SIGNAL NOT DETECTED:</strong><br/><span class="text-red-300 text-[11px]">${reason}</span><br/><div class="mt-2.5 flex items-center justify-center gap-2"><button type="button" onclick="promptManualCheckin()" class="px-3 py-1 bg-cyan-700 hover:bg-cyan-600 text-white font-bold rounded-lg text-xs cursor-pointer">🔑 Enter Screen Token</button></div>`;
       }
 
-      showToast('❌ Ultrasonic beacon not heard. Increase laptop volume to 80% or tap fallback below.', 'error', 'Signal Not Heard');
+      showToast('❌ Acoustic token not heard. Check volume or enter screen token.', 'error', 'Signal Not Heard');
     }
 
     function promptManualCheckin() {
@@ -545,13 +578,13 @@
       }
     }
 
-    async function onSignalDetected(signalInfo) {
+    async function onCodeDecoded(code, bandKey) {
       const msgBox = document.getElementById('detection-msg-box');
       const btnLabel = document.getElementById('btn-sync-label');
       const btnIcon = document.getElementById('btn-sync-icon');
       const syncBtn = document.getElementById('attendanceBtn');
 
-      if (btnLabel) btnLabel.textContent = 'DECODING FSK...';
+      if (btnLabel) btnLabel.textContent = '#' + code;
       if (btnIcon) btnIcon.textContent = 'sensors';
       if (syncBtn) {
         syncBtn.style.boxShadow = '0 0 60px rgba(78, 222, 163, 0.95)';
@@ -560,24 +593,16 @@
 
       if (msgBox) {
         msgBox.className = 'p-3 rounded-lg bg-emerald-950/80 border border-emerald-400/50 text-xs font-mono text-center text-emerald-200';
-        msgBox.innerHTML = `✓ <strong>${signalInfo} DETECTED!</strong> Communicating with database...`;
+        msgBox.innerHTML = `✓ <strong>Code decoded from sound:</strong> #${code} (${bandKey} band). Verifying...`;
       }
 
-      await performCheckinBackend(signalInfo);
+      showToast(`Code decoded from sound: #${code}`, 'info', 'Acoustic Decoded');
+      await performCheckinBackend('Acoustic FSK (' + bandKey + ')', code);
     }
 
-    // Direct 1-Click Check-in function
+    // Direct 1-Click Check-in function (Change S5: does not call server)
     async function performDirectCheckin() {
-      if (!isClassActive) {
-        showToast('Lecturer broadcast is currently stopped. Attendance can only be marked during active broadcast.', 'error', 'Broadcast Standby');
-        return;
-      }
-      const msgBox = document.getElementById('detection-msg-box');
-      if (msgBox) {
-        msgBox.className = 'p-3 rounded-lg bg-cyan-950/80 border border-cyan-400/50 text-xs font-mono text-center text-cyan-200';
-        msgBox.innerHTML = '⚡ <strong>Instant 1-Click Check-in:</strong> Saving directly to sonicattend.db...';
-      }
-      await performCheckinBackend('Direct 1-Click Test');
+      showToast('Please use the ACOUSTIC SYNC button to listen and decode the acoustic token from the lecturer laptop.', 'info', 'Acoustic Verification Required');
     }
 
     // Manual screen token submission (if mic disabled)

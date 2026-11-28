@@ -12,7 +12,12 @@ from flask import Flask, request, jsonify, send_from_directory, Response, redire
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE_DIR, "sonicattend.db")
 
-app = Flask(__name__, static_folder=BASE_DIR, static_url_path="")
+TEST_MODE = os.environ.get("SONIC_TEST_MODE", "0") == "1"
+ALLOW_DB_VIEW = os.environ.get("SONIC_ALLOW_DB_VIEW", "0") == "1"
+
+PUBLIC_FILES = {"logo.png", "sonic_codec.js", "favicon.ico"}
+
+app = Flask(__name__, static_folder=None)
 
 # db setup
 
@@ -155,7 +160,7 @@ def verify_totp(secret_seed: str, candidate: str) -> bool:
     Accepts candidate if it matches current window or previous window (grace period).
     """
     clean_candidate = candidate.strip().upper().replace("#", "")
-    for offset in [0, -1, 1]:
+    for offset in [0, -1]:
         valid_token = get_current_totp(secret_seed, offset)
         if clean_candidate == valid_token:
             return True
@@ -210,16 +215,22 @@ def redirect_attendance():
 
 @app.route("/database")
 def serve_database_viewer():
+    if not ALLOW_DB_VIEW:
+        return jsonify({"error": "Forbidden"}), 403
     return send_from_directory(BASE_DIR, "database.html")
 
 @app.route("/api/db/download")
 def download_db():
+    if not ALLOW_DB_VIEW:
+        return jsonify({"error": "Forbidden"}), 403
     if os.path.exists(DB_PATH):
         return send_file(DB_PATH, as_attachment=True, download_name="sonicattend.db")
     return jsonify({"error": "Database file not found"}), 404
 
 @app.route("/api/db/reset", methods=["POST"])
 def reset_db_endpoint():
+    if not ALLOW_DB_VIEW:
+        return jsonify({"error": "Forbidden"}), 403
     try:
         conn = get_db()
         cursor = conn.cursor()
@@ -271,7 +282,7 @@ def serve_logo_asset():
 
 @app.route("/<path:filename>")
 def serve_static(filename):
-    if os.path.exists(os.path.join(BASE_DIR, filename)):
+    if filename in PUBLIC_FILES and os.path.exists(os.path.join(BASE_DIR, filename)):
         return send_from_directory(BASE_DIR, filename)
     return jsonify({"error": "File not found"}), 404
 
@@ -831,18 +842,27 @@ def attendance_mark():
         cursor.execute("UPDATE students SET bound_device_id = ? WHERE usn = ?", (bound_device_id, usn))
         conn.commit()
 
-    if token_candidate and token_candidate != "AUTO" and token_candidate != "ACOUSTIC_SYNC":
+    if token_candidate:
+        token_candidate = token_candidate.lstrip("#").strip()
+
+    if token_candidate:
         is_token_valid = verify_totp(secret_seed, token_candidate)
         if not is_token_valid:
             conn.close()
             return jsonify({
                 "success": False,
-                "message": "TOKEN MISMATCH: Token entered does not match the active rotating token on the lecturer's console screen."
+                "message": "TOKEN MISMATCH"
             }), 400
         assigned_token = token_candidate
     else:
-        # Acoustic Presence Verified by Room Sound
-        assigned_token = active_token
+        if TEST_MODE:
+            assigned_token = active_token
+        else:
+            conn.close()
+            return jsonify({
+                "success": False,
+                "message": "TOKEN REQUIRED"
+            }), 400
 
     now_str = datetime.now().strftime("%Y-%m-%d %I:%M:%S %p")
     cursor.execute("""
@@ -984,6 +1004,8 @@ def student_rebind_ticket():
 
 @app.route("/api/session/simulate-checkin", methods=["POST"])
 def simulate_checkin():
+    if not TEST_MODE:
+        return jsonify({"error": "Forbidden"}), 403
     data = request.get_json(silent=True) or {}
     requested_count = int(data.get("count", 1))
 
