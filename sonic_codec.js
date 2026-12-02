@@ -5,11 +5,11 @@
 (function (global) {
 "use strict";
 const BANDS = {
-  ultra:   {label:"Ultrasonic 17.5 to 19.8 kHz",      base:17500, step:125, sync:19800, view:[16500,20500]},
+  ultra:   {label:"Ultrasonic 17.5 to 19.3 kHz",      base:17650, step:110, sync:17500, view:[17000,20000]},
   near:    {label:"Near-ultrasonic 15.5 to 17.8 kHz", base:15500, step:125, sync:17800, view:[14500,18500]},
-  audible: {label:"Audible test 3.0 to 5.3 kHz (quiet room only)", base:3000, step:125, sync:5300, view:[2500,6000]}
+  audible: {label:"Audible fallback 3.0 to 5.3 kHz",  base:3000,  step:125, sync:5300,  view:[2500,6000]}
 };
-const SYM_MS = 100, TONE_MS = 90, EDGE_MS = 4;
+const SYM_MS = 100, TONE_MS = 90, EDGE_MS = 8;
 const symFreq = (b,i) => i === 16 ? b.sync : b.base + b.step * i;
 const checksum = d => (d[0]+d[1]+d[2]+d[3]) & 15;
 const hex = n => n.toString(16).toUpperCase();
@@ -29,7 +29,7 @@ function renderFrame(sr, band, digits, amp, totalMs){
   syms.forEach((s,k) => addTone(out, sr, Math.round(sr*k*SYM_MS/1000), symFreq(band,s), TONE_MS, amp, EDGE_MS));
   return out;
 }
-const WIN_MS = 40, HOP_MS = 10, RATIO = 4, AMIN = 0.00006;
+const WIN_MS = 40, HOP_MS = 10, RATIO = 3.0, AMIN = 0.00003;
 class FskDecoder {
   constructor(sr, band, onFrame){
     this.sr = sr; this.band = band; this.onFrame = onFrame;
@@ -69,7 +69,7 @@ class FskDecoder {
     } else if (this.run){
       this.run.miss++;
       if (this.run.miss > 1){
-        if (this.run.n >= 5) this.pending.push({mid:(this.run.first+this.run.last)/2});
+        if (this.run.n >= 4) this.pending.push({mid:(this.run.first+this.run.last)/2});
         this.run = null;
       }
     }
@@ -80,7 +80,7 @@ class FskDecoder {
     });
   }
   decode(p, symLen){
-    const digits = [], snrs = []; let ok = true, why = "";
+    const digits = [], snrs = [], peaks = [], noises = []; let ok = true, why = "";
     for (let k=0;k<5;k++){
       const center = p.mid + symLen*(k+1), tol = 0.02*this.sr;
       const sel = this.hops.filter(h => Math.abs(h.c - center) <= tol);
@@ -89,13 +89,17 @@ class FskDecoder {
       for (const h of sel) for (let i=0;i<16;i++) m[i] += h.amps[i]/sel.length;
       const sorted = Array.from(m).sort((a,b)=>a-b), med = (sorted[7]+sorted[8])/2;
       let best = 0; for (let i=1;i<16;i++) if (m[i] > m[best]) best = i;
-      if (m[best] < 3*med || m[best] < AMIN){ ok = false; why = "weak tone"; break; }
-      digits.push(best); snrs.push(20*Math.log10(m[best]/Math.max(med,1e-9)));
+      if (m[best] < 2.8*med || m[best] < AMIN){ ok = false; why = "weak tone"; break; }
+      digits.push(best);
+      snrs.push(20*Math.log10(m[best]/Math.max(med,1e-9)));
+      peaks.push(20*Math.log10(Math.max(m[best],1e-9)));
+      noises.push(20*Math.log10(Math.max(med,1e-9)));
     }
     if (!ok){ this.onFrame({fail:true, why}); return; }
     const good = checksum(digits.slice(0,4)) === digits[4];
+    const avg = arr => arr.reduce((a,b)=>a+b,0)/arr.length;
     this.onFrame({fail:false, digits:digits.slice(0,4), chk:digits[4], good,
-      code:digits.slice(0,4).map(hex).join(""), snr:snrs.reduce((a,b)=>a+b,0)/snrs.length});
+      code:digits.slice(0,4).map(hex).join(""), snr:avg(snrs), peakDb:avg(peaks), noiseDb:avg(noises)});
   }
 }
 

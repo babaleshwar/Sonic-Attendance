@@ -100,17 +100,17 @@
       <div class="flex items-center justify-between gap-3">
         <div class="flex items-center gap-3">
           <div class="w-12 h-12 rounded-xl bg-surface-variant flex items-center justify-center border border-secondary/40 text-secondary font-bold text-lg font-mono shadow-inner">
-            <span id="student-avatar-initials">PM</span>
+            <span id="student-avatar-initials">--</span>
           </div>
           <div>
             <div class="flex items-center gap-1.5">
-              <h2 id="student-name-display" class="text-base font-bold text-on-surface tracking-tight">Pankaj M B</h2>
-              <span class="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-secondary-container/20 text-secondary border border-secondary/40">VERIFIED</span>
+              <h2 id="student-name-display" class="text-base font-bold text-on-surface tracking-tight">Student Profile</h2>
+              <span class="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-secondary-container/20 text-secondary border border-secondary/40">BOUND</span>
             </div>
             <div class="flex items-center gap-2 mt-0.5 text-xs text-on-surface-variant font-mono">
-              <span id="student-usn-display" class="text-primary font-bold">2VS24CS050</span>
+              <span id="student-usn-display" class="text-primary font-bold">--</span>
               <span>•</span>
-              <span id="student-dept-display">5th Sem CSE</span>
+              <span id="student-dept-display">Set USN for Attendance</span>
             </div>
           </div>
         </div>
@@ -127,27 +127,26 @@
       <div class="flex items-center justify-between mb-2">
         <div class="flex items-center gap-2">
           <span id="session-status-dot" class="relative flex h-2.5 w-2.5">
-            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-            <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400"></span>
+            <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-slate-500"></span>
           </span>
-          <span id="session-status-text" class="text-xs uppercase font-bold tracking-wider text-emerald-400">Acoustic Session Active</span>
+          <span id="session-status-text" class="text-xs uppercase font-bold tracking-wider text-slate-400">Checking Session...</span>
         </div>
-        <span id="session-beacon-badge" class="text-xs font-mono font-bold px-2.5 py-0.5 rounded bg-secondary-container/20 text-secondary border border-secondary/30">Carrier: 19.25 kHz (Ultrasonic)</span>
+        <span id="session-beacon-badge" class="text-xs font-mono font-bold px-2.5 py-0.5 rounded bg-surface-container text-outline border border-outline-variant/40">Carrier: Standby</span>
       </div>
 
       <div class="flex flex-col mt-1">
-        <h3 id="session-title" class="text-base font-bold text-on-surface">CS501: Machine Learning</h3>
+        <h3 id="session-title" class="text-base font-bold text-on-surface">Waiting for Active Session</h3>
         <p id="session-subtitle" class="text-xs text-on-surface-variant mt-0.5 flex items-center gap-1.5">
-          <span class="material-symbols-outlined text-[15px] text-primary">meeting_room</span>
-          <span>Room 304 • Laptop Transmitter Active</span>
+          <span class="material-symbols-outlined text-[15px] text-slate-400">hourglass_empty</span>
+          <span>Syncing with lecturer console...</span>
         </p>
       </div>
 
       <div class="mt-3 pt-2.5 border-t border-outline-variant/20 flex items-center justify-between text-xs font-mono">
         <span class="text-on-surface-variant">Classroom Beacon:</span>
-        <span id="acoustic-beacon-status" class="text-secondary font-bold px-2.5 py-0.5 rounded-full bg-surface-container-high border border-secondary/30 flex items-center gap-1.5">
-          <span class="w-1.5 h-1.5 rounded-full bg-secondary animate-pulse"></span>
-          <span>Acoustic Carrier Live</span>
+        <span id="acoustic-beacon-status" class="text-slate-400 font-bold px-2.5 py-0.5 rounded-full bg-surface-container-high border border-outline-variant/30 flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
+          <span>Standby</span>
         </span>
       </div>
     </section>
@@ -169,15 +168,15 @@
       <div class="mt-1">
         <h4 class="text-base font-bold text-on-surface">Tap to Verify Classroom Attendance</h4>
         <p class="text-xs text-on-surface-variant max-w-[280px] mt-0.5">
-          Listens to inaudible acoustic token (19,250 Hz) transmitted by lecturer laptop.
+          Listens for inaudible ultrasonic FSK token (17.5–19.3 kHz) from lecturer speaker.
         </p>
       </div>
 
       <!-- LIVE SPECTRUM & MIC METER -->
       <div class="w-full bg-surface-container/70 rounded-xl p-3.5 mt-4 border border-outline-variant/30 flex flex-col gap-2.5">
         <div class="flex items-center justify-between text-xs font-mono">
-          <span class="text-on-surface-variant">Microphone Input Activity:</span>
-          <span id="mic-level-pct" class="text-secondary font-bold">0%</span>
+          <span class="text-on-surface-variant">Ultrasonic Mic Signal:</span>
+          <span id="mic-level-pct" class="text-secondary font-bold">0.0 dB SNR (Idle)</span>
         </div>
 
         <!-- METER BAR -->
@@ -262,10 +261,9 @@
         saved = {
           usn: '2VS24CS050',
           name: 'Pankaj M B',
-          bound_device_id: 'DEV-TEST-PHONE',
+          bound_device_id: 'DEV-' + Math.random().toString(36).substring(2, 6).toUpperCase(),
           semester: '5th Sem',
-          branch: 'Computer Science & Engineering',
-          mobile: '9845123456'
+          branch: 'Computer Science & Engineering'
         };
         localStorage.setItem('current_student', JSON.stringify(saved));
       }
@@ -322,7 +320,7 @@
             statusText.textContent = 'Classroom Broadcast Active';
             statusText.className = 'text-xs uppercase font-bold tracking-wider text-emerald-400';
           }
-          if (badge) badge.textContent = `Carrier: ${(data.session.frequency_khz || 2.5)} kHz`;
+          if (badge) badge.textContent = data.session.frequency_khz ? `Carrier: ${data.session.frequency_khz} kHz` : 'Ultrasonic 17.5–19.3 kHz';
           if (title) title.textContent = `${data.session.subject_code}: ${data.session.subject_name}`;
           if (subtitle) subtitle.innerHTML = `<span class="material-symbols-outlined text-[15px] text-primary">meeting_room</span><span>${data.session.room_no} • Lecturer Transmitting Sound</span>`;
           if (beaconStatus) beaconStatus.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span><span>Acoustic Carrier Live</span>';
@@ -399,43 +397,44 @@
         const sampleRate = audioCtx.sampleRate;
         const source = audioCtx.createMediaStreamSource(micStream);
 
-        // Analyser for visualizer level bar only
+        // Analyser for real ultrasonic FFT & dB metering
         analyserNode = audioCtx.createAnalyser();
-        analyserNode.fftSize = 512;
+        analyserNode.fftSize = 2048;
         analyserNode.smoothingTimeConstant = 0.3;
         source.connect(analyserNode);
 
-        // Handle decoded frames with 2-of-3 majority vote
+        // Handle decoded frames: accept checksum-verified frame when SNR >= 9 dB OR 2-of-3 match
         function handleDecodedFrame(bandKey, frame) {
           if (!isListening) return;
           if (frame.fail) {
             if (frame.why === "weak tone" || frame.why === "missing audio") {
               if (msgBox) {
                 msgBox.className = 'p-3 rounded-lg bg-cyan-950/80 border border-cyan-400/50 text-xs font-mono text-center text-cyan-200 animate-pulse';
-                msgBox.innerHTML = '👂 <strong>Signal heard, decoding...</strong> (Sync tone detected, receiving FSK symbols)';
+                msgBox.innerHTML = '👂 <strong>Sync detected, decoding ultrasonic FSK...</strong>';
               }
             }
             return;
           }
           if (frame.good && frame.code) {
-            recentDecodedFrames.push({ code: frame.code, bandKey: bandKey });
+            const snrDb = Number.isFinite(frame.snr) ? frame.snr : 0;
+            const peakDb = Number.isFinite(frame.peakDb) ? frame.peakDb : null;
+            recentDecodedFrames.push({ code: frame.code, bandKey, snr: snrDb, peakDb });
             if (recentDecodedFrames.length > 5) recentDecodedFrames.shift();
 
-            // 2-of-3 vote: accept when two of the last three frames pass check digit and are equal
             const last3 = recentDecodedFrames.slice(-3);
             const counts = {};
             for (const item of last3) {
               counts[item.code] = (counts[item.code] || 0) + 1;
-              if (counts[item.code] >= 2) {
-                stopListening();
-                onCodeDecoded(item.code, item.bandKey);
-                return;
-              }
+            }
+            if (snrDb >= 9.0 || counts[frame.code] >= 2) {
+              stopListening();
+              onCodeDecoded(frame.code, bandKey, snrDb, peakDb);
+              return;
             }
           }
         }
 
-        // Initialize FSK decoders across all supported bands
+        // Initialize FSK decoders (primary: ultra 17.5-19.3 kHz)
         const decoders = {
           ultra: new SonicCodec.FskDecoder(sampleRate, SonicCodec.BANDS.ultra, f => handleDecodedFrame('ultra', f)),
           near: new SonicCodec.FskDecoder(sampleRate, SonicCodec.BANDS.near, f => handleDecodedFrame('near', f)),
@@ -467,31 +466,42 @@
 
         if (msgBox) {
           msgBox.className = 'p-3 rounded-lg bg-cyan-950/80 border border-cyan-400/50 text-xs font-mono text-center text-cyan-200 animate-pulse';
-          msgBox.innerHTML = '👂 <strong>Listening:</strong> Decoding acoustic token from room audio...';
+          msgBox.innerHTML = '👂 <strong>Listening:</strong> Decoding ultrasonic FSK token (17.5–19.3 kHz)...';
         }
 
-        // Visualizer loop for mic level
+        // Real ultrasonic dB & SNR meter loop
         const bufferLength = analyserNode.frequencyBinCount;
         const dataArray = new Uint8Array(bufferLength);
+        const floatArray = new Float32Array(bufferLength);
+        const binHz = sampleRate / analyserNode.fftSize;
+        const uStart = Math.max(1, Math.floor(17400 / binHz));
+        const uEnd = Math.min(bufferLength - 1, Math.ceil(19600 / binHz));
 
         function checkLevel() {
           if (!isListening || !analyserNode) return;
           analyserNode.getByteFrequencyData(dataArray);
+          analyserNode.getFloatFrequencyData(floatArray);
 
-          let maxVal = 0;
-          for (let i = 0; i < bufferLength; i++) {
-            if (dataArray[i] > maxVal) maxVal = dataArray[i];
+          const uVals = [];
+          let uPeakDb = -120;
+          for (let b = uStart; b <= uEnd; b++) {
+            const db = Number.isFinite(floatArray[b]) ? floatArray[b] : -120;
+            uVals.push(db);
+            if (db > uPeakDb) uPeakDb = db;
           }
-          const volumePct = Math.min(100, Math.round((maxVal / 255) * 100));
+          uVals.sort((a, b) => a - b);
+          const uFloorDb = uVals.length ? uVals[Math.floor(uVals.length / 2)] : -120;
+          const uSnrDb = Math.max(0, uPeakDb - uFloorDb);
+          const volumePct = Math.min(100, Math.max(0, Math.round((uSnrDb / 30) * 100)));
 
           if (levelBar) levelBar.style.width = volumePct + '%';
-          if (levelPct) levelPct.textContent = volumePct + '%';
+          if (levelPct) levelPct.textContent = `+${uSnrDb.toFixed(1)} dB SNR (${uPeakDb.toFixed(1)} dBFS)`;
 
           if (eqBars.length > 0) {
             eqBars.forEach((bar, idx) => {
-              const binIdx = Math.min(bufferLength - 1, idx * 8 + 4);
+              const binIdx = Math.min(uEnd, Math.max(uStart, Math.round(uStart + (idx / Math.max(1, eqBars.length - 1)) * (uEnd - uStart))));
               const val = dataArray[binIdx] || 0;
-              const h = Math.max(6, Math.min(32, Math.round(val / 7)));
+              const h = Math.max(4, Math.min(32, Math.round((val / 255) * 32)));
               bar.style.height = h + 'px';
             });
           }
@@ -578,14 +588,20 @@
       }
     }
 
-    async function onCodeDecoded(code, bandKey) {
+    async function onCodeDecoded(code, bandKey, snrDb = null, peakDb = null) {
       const msgBox = document.getElementById('detection-msg-box');
       const btnLabel = document.getElementById('btn-sync-label');
       const btnIcon = document.getElementById('btn-sync-icon');
       const syncBtn = document.getElementById('attendanceBtn');
+      const levelPct = document.getElementById('mic-level-pct');
+
+      const dbNote = Number.isFinite(snrDb)
+        ? `SNR +${snrDb.toFixed(1)} dB${Number.isFinite(peakDb) ? ` (${peakDb.toFixed(1)} dBFS)` : ''}`
+        : bandKey;
 
       if (btnLabel) btnLabel.textContent = '#' + code;
       if (btnIcon) btnIcon.textContent = 'sensors';
+      if (levelPct && Number.isFinite(snrDb)) levelPct.textContent = `Decoded: +${snrDb.toFixed(1)} dB SNR`;
       if (syncBtn) {
         syncBtn.style.boxShadow = '0 0 60px rgba(78, 222, 163, 0.95)';
         syncBtn.style.borderColor = '#4edea3';
@@ -593,10 +609,10 @@
 
       if (msgBox) {
         msgBox.className = 'p-3 rounded-lg bg-emerald-950/80 border border-emerald-400/50 text-xs font-mono text-center text-emerald-200';
-        msgBox.innerHTML = `✓ <strong>Code decoded from sound:</strong> #${code} (${bandKey} band). Verifying...`;
+        msgBox.innerHTML = `✓ <strong>Code decoded (${bandKey}):</strong> #${code} • ${dbNote}. Verifying...`;
       }
 
-      showToast(`Code decoded from sound: #${code}`, 'info', 'Acoustic Decoded');
+      showToast(`Decoded #${code} (${dbNote})`, 'info', 'Acoustic Decoded');
       await performCheckinBackend('Acoustic FSK (' + bandKey + ')', code);
     }
 

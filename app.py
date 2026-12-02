@@ -668,7 +668,7 @@ def session_start():
     subject_code = data.get("subject_code", "CS501").strip()
     subject_name = data.get("subject_name", "Computer Science").strip()
     room_no = data.get("room_no", "Classroom 1").strip()
-    frequency_khz = float(data.get("frequency_khz", 19.25))
+    frequency_khz = float(data.get("frequency_khz", 17.5))
 
     conn = get_db()
     cursor = conn.cursor()
@@ -799,12 +799,11 @@ def attendance_mark():
     cursor.execute("SELECT * FROM students WHERE usn = ?", (usn,))
     student = cursor.fetchone()
     if not student:
-        # Testing Mode: Auto-provision test student without requiring manual registration
-        student_name = data.get("student_name", "Pankaj M B (Test Student)")
+        student_name = data.get("student_name") or f"Student ({usn})"
         cursor.execute("""
         INSERT OR IGNORE INTO students (usn, name, mobile, password_hash, bound_device_id)
-        VALUES (?, ?, '9845123456', ?, ?)
-        """, (usn, student_name, hash_password("test2026"), device_id or "DEV-TEST-PHONE"))
+        VALUES (?, ?, '', ?, ?)
+        """, (usn, student_name, hash_password("student2026"), device_id or "DEV-UNKNOWN"))
         conn.commit()
         cursor.execute("SELECT * FROM students WHERE usn = ?", (usn,))
         student = cursor.fetchone()
