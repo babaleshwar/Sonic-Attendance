@@ -559,14 +559,15 @@
           analyserNode.getFloatFrequencyData(floatArray);
 
           const uVals = [];
-          let uPeakDb = -120;
+          let uPeakDb = -110;
           for (let b = uStart; b <= uEnd; b++) {
-            const db = Number.isFinite(floatArray[b]) ? floatArray[b] : -120;
+            const raw = floatArray[b];
+            const db = Number.isFinite(raw) ? Math.max(-110, Math.min(0, raw)) : -110;
             uVals.push(db);
             if (db > uPeakDb) uPeakDb = db;
           }
           uVals.sort((a, b) => a - b);
-          const uFloorDb = uVals.length ? uVals[Math.floor(uVals.length / 2)] : -120;
+          const uFloorDb = uVals.length ? uVals[Math.floor(uVals.length / 2)] : -110;
           const uSnrDb = Math.max(0, uPeakDb - uFloorDb);
           const volumePct = Math.min(100, Math.max(0, Math.round((uSnrDb / 30) * 100)));
 

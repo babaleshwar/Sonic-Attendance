@@ -160,7 +160,6 @@
         <a class="text-secondary font-bold border-b-2 border-secondary pb-0.5 transition-colors"
           href="#live-session">Live Broadcast</a>
         <a class="hover:text-on-surface transition-colors" href="#roster">Attendance Roster</a>
-        <a class="hover:text-on-surface transition-colors" href="/database">Live Database</a>
       </nav>
 
       <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
@@ -225,12 +224,6 @@
           </div>
         </div>
 
-        <a href="/database"
-          class="w-full py-2.5 px-space-md rounded-lg bg-emerald-950/60 hover:bg-emerald-900/60 text-secondary text-label-md font-label-md flex items-center justify-center gap-2 border border-secondary/40 shadow-sm transition-colors">
-          <span class="material-symbols-outlined text-secondary">database</span>
-          <span>Live Database Explorer</span>
-        </a>
-
         <div class="flex flex-col gap-1.5">
 
           <a class="flex items-center gap-space-sm text-secondary bg-surface-container rounded-lg px-space-md py-space-sm font-semibold border-l-4 border-secondary cursor-pointer"
@@ -289,21 +282,11 @@
             <span class="material-symbols-outlined text-3xl">sensors</span>
           </div>
           <div>
-            <div class="flex items-center gap-2 flex-wrap">
-              <span id="header-beacon-chip"
-                class="px-2.5 py-0.5 rounded text-label-sm font-label-sm bg-surface-container text-outline border border-outline-variant/30 font-mono font-bold flex items-center gap-1.5">
-                <span class="w-1.5 h-1.5 rounded-full bg-outline"></span>
-                Ultrasonic Standby
-              </span>
-              <span
-                class="px-2 py-0.5 rounded text-label-sm font-label-sm bg-surface-container text-on-surface-variant border border-outline-variant">Dept
-                of Computer Science &amp; Engineering</span>
-            </div>
-            <h1 id="header-course-title" class="text-headline-md font-headline-md text-on-surface mt-1 font-bold">
+            <h1 id="header-course-title" class="text-headline-md font-headline-md text-on-surface font-bold">
               Classroom Acoustic Session
             </h1>
             <p class="text-body-sm font-body-sm text-on-surface-variant mt-0.5">
-              Classroom attendance beacon broadcasting via laptop speakers • Students listen on mobile to check in.
+              Ultrasonic FSK attendance beacon • Student phones verify automatically in-room.
             </p>
           </div>
         </div>
@@ -329,134 +312,42 @@
           class="lg:col-span-7 bg-surface-container-low/80 backdrop-blur-md rounded-xl p-space-lg border border-secondary/30 shadow-lg relative overflow-hidden flex flex-col justify-between">
 
           <div>
-            <div class="flex justify-between items-start mb-space-md">
+            <div class="flex flex-wrap justify-between items-center gap-3 mb-space-md">
               <div>
-                <div class="flex items-center gap-2">
-                  <span class="w-2.5 h-2.5 rounded-full bg-secondary animate-ping"></span>
-                  <span class="text-label-sm font-label-sm text-secondary font-bold uppercase tracking-wider">Acoustic
-                    Beacon</span>
-                </div>
-                <h2 class="text-headline-sm font-headline-sm text-on-surface mt-1 font-bold">
-                  Ultrasound Speaker Transmitter
+                <h2 class="text-headline-sm font-headline-sm text-on-surface font-bold">
+                  Ultrasonic FSK Transmitter
                 </h2>
                 <p class="text-body-sm font-body-sm text-on-surface-variant">
-                  Acoustic modem transmitting attendance token frames across Room 304.
+                  Live frequency spectrum and measured output signal
                 </p>
               </div>
-              <div class="flex items-center gap-2 flex-wrap">
-                <select id="sonic-band-select" class="px-2.5 py-1 rounded-lg bg-surface-container border border-outline-variant/60 text-on-surface text-xs font-mono font-bold focus:border-secondary focus:outline-none">
-                  <option value="ultra" selected>Ultrasonic (17.5 - 19.3 kHz)</option>
-                  <option value="near">Near-ultrasonic fallback (15.5 - 17.8 kHz)</option>
-                  <option value="audible">Audible fallback (3.0 - 5.3 kHz)</option>
-                </select>
-                <div
-                  class="px-3 py-1 rounded-lg bg-surface-container border border-secondary/40 text-secondary text-label-md font-label-md flex items-center gap-1.5">
-                  <span class="material-symbols-outlined text-base text-secondary">graphic_eq</span>
-                  <span id="fsk-carrier-status">Carrier: Standby / Muted (0.0 dB)</span>
-                </div>
-              </div>
+              <select id="sonic-band-select" class="px-3 py-1.5 rounded-lg bg-surface-container border border-outline-variant/60 text-on-surface text-xs font-mono font-bold focus:border-secondary focus:outline-none">
+                <option value="ultra" selected>Ultrasonic (17.5 - 19.3 kHz)</option>
+                <option value="near">Near-ultrasonic fallback (15.5 - 17.8 kHz)</option>
+                <option value="audible">Audible fallback (3.0 - 5.3 kHz)</option>
+              </select>
             </div>
 
             <div
-              class="bg-surface-container-lowest/90 rounded-xl p-space-md border border-outline-variant/60 my-space-md">
+              class="bg-surface-container-lowest/90 rounded-xl p-space-md border border-outline-variant/60 my-space-sm flex flex-col gap-3">
 
-              <div class="flex justify-between items-center text-label-sm font-label-sm text-on-surface-variant mb-2">
-                <span class="flex items-center gap-1.5 font-mono">
+              <div class="flex items-center justify-between text-xs font-mono">
+                <div class="flex items-center gap-2">
                   <span id="fsk-led" class="w-2 h-2 rounded-full bg-outline"></span>
-                  <span class="text-on-surface font-bold">LIVE FFT FREQUENCY SPECTRUM</span>
-                </span>
-                <span id="fsk-mode-badge"
-                  class="px-2.5 py-0.5 rounded bg-surface-container text-outline font-mono text-[11px] border border-outline-variant/30 font-bold">Standby (Muted)</span>
-              </div>
-
-              <div
-                class="relative w-full rounded-xl overflow-hidden border border-secondary/30 bg-gradient-to-b from-surface-container-low/95 to-surface-container-lowest/95 p-4 flex flex-col gap-3 shadow-[0_8px_32px_rgba(0,0,0,0.45)]">
-
-                <div class="flex items-center justify-between text-xs font-mono relative z-10">
-                  <div class="flex items-center gap-2">
-                    <span class="relative flex h-2 w-2">
-                      <span
-                        class="animate-ping absolute inline-flex h-full w-full rounded-full bg-secondary opacity-75"></span>
-                      <span class="relative inline-flex rounded-full h-2 w-2 bg-secondary"></span>
-                    </span>
-                    <span id="fsk-band-range-label" class="text-secondary font-bold">
-                      Band: 17.5 kHz - 19.3 kHz (Sync 17.5 kHz)
-                    </span>
-                  </div>
-                  <div class="flex items-center gap-2">
-                    <span id="fsk-snr-reading"
-                      class="px-2.5 py-0.5 rounded bg-surface-container text-outline text-[11px] font-bold border border-outline-variant/40 shadow-sm">
-                      SNR: 0.0 dB (Standby)
-                    </span>
-                  </div>
-                </div>
-
-                <!-- REAL WEB AUDIO API FFT SPECTRUM ANALYZER CANVAS -->
-                <div
-                  class="relative z-10 w-full h-32 bg-surface-dim/95 rounded-lg border border-secondary/20 overflow-hidden shadow-inner p-1">
-                  <canvas id="fskVisualizerCanvas" class="w-full h-full block rounded"></canvas>
-                </div>
-
-                <div
-                  class="flex items-center justify-between text-[11px] text-on-surface-variant font-mono relative z-10 pt-1 border-t border-outline-variant/20">
-                  <span class="flex items-center gap-1.5 text-secondary">
-                    <span class="material-symbols-outlined text-[15px]">sensors</span>
-                    <span>Classroom Presence Lock • Ultrasonic FSK Channel</span>
+                  <span id="fsk-band-range-label" class="text-secondary font-bold">
+                    Band: 17.5 kHz - 19.3 kHz (Sync 17.5 kHz)
                   </span>
-                  <span id="fsk-pilot-footer" class="text-outline font-bold">Sync Tone: Standby</span>
                 </div>
+                <span id="fsk-snr-reading"
+                  class="px-2.5 py-0.5 rounded bg-surface-container text-outline text-[11px] font-bold border border-outline-variant/40">
+                  SNR: 0.0 dB (Standby)
+                </span>
               </div>
 
+              <!-- REAL WEB AUDIO API FFT SPECTRUM ANALYZER CANVAS -->
               <div
-                class="flex items-end justify-between gap-1.5 px-2 pt-2 border-b border-outline-variant/40 pb-2 h-14">
-                <div class="flex-1 flex flex-col items-center gap-1 h-full justify-end">
-                  <div id="meter-175"
-                    class="w-full bg-gradient-to-t from-emerald-950 to-secondary rounded-t h-1 transition-all duration-75">
-                  </div>
-                  <span class="text-[9px] font-mono text-secondary font-bold">17.5k</span>
-                </div>
-                <div class="flex-1 flex flex-col items-center gap-1 h-full justify-end">
-                  <div id="meter-177"
-                    class="w-full bg-gradient-to-t from-emerald-950 to-secondary rounded-t h-1 transition-all duration-75">
-                  </div>
-                  <span class="text-[9px] font-mono text-outline">17.7k</span>
-                </div>
-                <div class="flex-1 flex flex-col items-center gap-1 h-full justify-end">
-                  <div id="meter-180"
-                    class="w-full bg-gradient-to-t from-emerald-950 to-secondary rounded-t h-1 transition-all duration-75">
-                  </div>
-                  <span class="text-[9px] font-mono text-outline">18.0k</span>
-                </div>
-                <div class="flex-1 flex flex-col items-center gap-1 h-full justify-end">
-                  <div id="meter-183"
-                    class="w-full bg-gradient-to-t from-secondary-container via-secondary to-secondary-fixed rounded-t h-1 transition-all duration-75">
-                  </div>
-                  <span class="text-[9px] font-mono text-outline">18.3k</span>
-                </div>
-                <div class="flex-1 flex flex-col items-center gap-1 h-full justify-end">
-                  <div id="meter-185"
-                    class="w-full bg-gradient-to-t from-secondary-container via-secondary to-secondary-fixed rounded-t h-1 transition-all duration-75">
-                  </div>
-                  <span class="text-[9px] font-mono text-outline">18.5k</span>
-                </div>
-                <div class="flex-1 flex flex-col items-center gap-1 h-full justify-end">
-                  <div id="meter-188"
-                    class="w-full bg-gradient-to-t from-secondary-container via-secondary to-secondary-fixed rounded-t h-1 transition-all duration-75">
-                  </div>
-                  <span class="text-[9px] font-mono text-outline">18.8k</span>
-                </div>
-                <div class="flex-1 flex flex-col items-center gap-1 h-full justify-end">
-                  <div id="meter-190"
-                    class="w-full bg-gradient-to-t from-secondary-container via-secondary to-secondary-fixed rounded-t h-1 transition-all duration-75">
-                  </div>
-                  <span class="text-[9px] font-mono text-outline">19.0k</span>
-                </div>
-                <div class="flex-1 flex flex-col items-center gap-1 h-full justify-end">
-                  <div id="meter-193"
-                    class="w-full bg-gradient-to-t from-emerald-950 to-secondary rounded-t h-1 transition-all duration-75">
-                  </div>
-                  <span class="text-[9px] font-mono text-outline">19.3k</span>
-                </div>
+                class="relative w-full h-36 bg-surface-dim/95 rounded-lg border border-secondary/20 overflow-hidden shadow-inner p-1">
+                <canvas id="fskVisualizerCanvas" class="w-full h-full block rounded"></canvas>
               </div>
 
             </div>
@@ -500,26 +391,11 @@
           class="lg:col-span-5 bg-surface-container-low/80 backdrop-blur-md rounded-xl p-space-lg border border-outline-variant/60 shadow-lg flex flex-col justify-between relative overflow-hidden">
           <div>
 
-            <div class="flex justify-between items-center mb-space-sm">
-              <div class="flex items-center gap-2">
-                <span class="p-1 rounded bg-secondary-container/40 text-secondary">
-                  <span class="material-symbols-outlined text-sm">autorenew</span>
-                </span>
-                <span class="text-label-sm font-label-sm text-secondary font-bold uppercase tracking-wider">Acoustic
-                  Token</span>
-              </div>
-              <span
-                class="text-label-sm font-label-sm text-on-surface-variant bg-surface-container px-2 py-0.5 rounded border border-outline-variant/40 font-mono">
-                Auto-Rotates: 15s
-              </span>
-            </div>
-
             <h3 class="text-headline-sm font-headline-sm text-on-surface font-bold">
               Live Rotating Token
             </h3>
-            <p class="text-body-sm font-body-sm text-on-surface-variant">
-              Transmitted in the ultrasound beacon. Student phones capture this token via mic to confirm classroom
-              presence.
+            <p class="text-body-sm font-body-sm text-on-surface-variant mt-1">
+              Rotates every 15s via HMAC-SHA256 and transmits directly through ultrasonic sound.
             </p>
 
             <div
@@ -527,15 +403,10 @@
 
               <div class="flex flex-col">
                 <span
-                  class="text-label-sm font-label-sm text-on-surface-variant tracking-wider uppercase font-mono">CURRENT
-                  ACOUSTIC TOKEN</span>
+                  class="text-label-sm font-label-sm text-on-surface-variant tracking-wider uppercase font-mono">ACTIVE TOKEN</span>
                 <div id="lec-token-display"
                   class="text-4xl font-extrabold font-mono tracking-widest text-secondary drop-shadow-[0_0_12px_rgba(78,222,163,0.6)] my-1">
-                  #----
-                </div>
-                <div class="flex items-center gap-1.5 text-on-surface-variant text-label-sm font-label-sm font-mono">
-                  <span class="material-symbols-outlined text-sm text-secondary">graphic_eq</span>
-                  <span>Ultrasonic Audio Token</span>
+                  #STANDBY
                 </div>
               </div>
 
@@ -549,27 +420,8 @@
                 </svg>
                 <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
                   <span id="lec-timer-display"
-                    class="text-base font-bold font-mono text-on-surface leading-none">15s</span>
+                    class="text-base font-bold font-mono text-on-surface leading-none">--</span>
                   <span class="text-[9px] text-outline font-mono">/ 15s</span>
-                </div>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-2 gap-2 text-body-sm font-body-sm">
-              <div
-                class="p-2.5 rounded bg-surface-container/60 border border-outline-variant/30 flex items-center gap-2">
-                <span class="material-symbols-outlined text-secondary text-base">lock_clock</span>
-                <div class="flex flex-col">
-                  <span class="text-[10px] text-outline uppercase font-mono">Anti-Proxy Protection</span>
-                  <span class="text-xs font-semibold text-on-surface">Auto-Rotates 15s</span>
-                </div>
-              </div>
-              <div
-                class="p-2.5 rounded bg-surface-container/60 border border-outline-variant/30 flex items-center gap-2">
-                <span class="material-symbols-outlined text-secondary text-base">hearing</span>
-                <div class="flex flex-col">
-                  <span class="text-[10px] text-outline uppercase font-mono">Human Audibility</span>
-                  <span class="text-xs font-semibold text-on-surface">Silent / Inaudible</span>
                 </div>
               </div>
             </div>
@@ -577,9 +429,7 @@
 
           <div
             class="mt-space-md pt-3 border-t border-outline-variant/40 flex items-center justify-between text-label-sm font-label-sm">
-            <span class="text-on-surface-variant flex items-center gap-1 font-mono">
-              <span class="w-1.5 h-1.5 rounded-full bg-secondary"></span> Ultrasound Broadcast Live
-            </span>
+            <span class="text-outline font-mono text-xs">Optical fallback for blocked mics</span>
             <button onclick="openEmergencyQRModal()"
               class="text-secondary hover:underline font-semibold flex items-center gap-0.5 cursor-pointer">
               <span>Show Fallback QR</span>
@@ -650,12 +500,7 @@
           </div>
           <div
             class="flex items-center justify-between border-t border-outline-variant/40 pt-2 text-label-sm font-label-sm">
-            <span id="stat-absent-pending" class="text-error/90 font-medium">-- pending</span>
-            <a href="/database"
-              class="text-secondary hover:underline font-semibold flex items-center gap-0.5 text-xs font-mono">
-              <span class="material-symbols-outlined text-xs">database</span>
-              <span>Live DB Records</span>
-            </a>
+            <span id="stat-absent-pending" class="text-error/90 font-medium">0 pending</span>
           </div>
         </div>
 
@@ -763,12 +608,8 @@
           <div>
             <span id="roster-footer-summary">Loading registered students count...</span>
           </div>
-          <div class="flex items-center gap-2">
-            <a href="/database"
-              class="px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-bright border border-secondary/40 text-secondary text-xs font-mono font-bold flex items-center gap-1.5 transition-colors">
-              <span class="material-symbols-outlined text-sm">database</span>
-              <span>View Full SQLite Database</span>
-            </a>
+          <div class="text-xs font-mono text-outline">
+            Auto-synced to Excel (<code class="text-secondary">SonicAttend_Attendance_Master.xlsx</code>)
           </div>
         </div>
       </section>
@@ -967,11 +808,6 @@
         src.buffer = audioBuffer;
         src.connect(gainNode);
         src.start();
-
-        const carrierEl = document.getElementById('fsk-carrier-status');
-        if (carrierEl) carrierEl.textContent = `Sending token as sound: ${band.label}`;
-        const modeBadge = document.getElementById('fsk-mode-badge');
-        if (modeBadge) modeBadge.textContent = band.label;
       } catch (e) {
         console.warn("playTokenFrame error:", e);
       }
@@ -1018,12 +854,6 @@
         } catch (e) { }
       }
 
-      const band = getSelectedBand();
-      const carrierEl = document.getElementById('fsk-carrier-status');
-      if (carrierEl) carrierEl.textContent = `Sending token as sound: ${band.label}`;
-      const modeBadge = document.getElementById('fsk-mode-badge');
-      if (modeBadge) modeBadge.textContent = band.label;
-
       if (tokenBroadcastInterval) clearInterval(tokenBroadcastInterval);
       playTokenFrame();
       tokenBroadcastInterval = setInterval(playTokenFrame, 950);
@@ -1038,11 +868,13 @@
         tokenBroadcastInterval = null;
       }
       isBroadcasting = false;
+      lastAcousticStats = { peakDb: null, noiseDb: null, snrDb: 0, peakHz: 0, updatedAt: 0 };
       updateBroadcastUI(false);
     }
 
     function updateBroadcastUI(active) {
       const btnTop = document.getElementById('btn-top-broadcast');
+      const btnTopText = document.getElementById('btn-top-broadcast-text');
       const btnPauseText = document.getElementById('btn-pause-text');
       const pillText = document.getElementById('pill-broadcast-text');
       const led = document.getElementById('fsk-led');
@@ -1051,45 +883,34 @@
       const timerDisplay = document.getElementById('lec-timer-display');
       const circle = document.getElementById('lec-timer-circle');
       const navChip = document.getElementById('nav-beacon-chip');
-      const headerChip = document.getElementById('header-beacon-chip');
-      const carrierEl = document.getElementById('fsk-carrier-status');
-      const modeBadge = document.getElementById('fsk-mode-badge');
       const snrEl = document.getElementById('fsk-snr-reading');
-      const pilotFooter = document.getElementById('fsk-pilot-footer');
-      const band = getSelectedBand();
 
       if (active) {
         if (btnTop) {
-          btnTop.textContent = 'Stop Broadcast';
-          btnTop.className = 'inline-flex items-center px-3.5 py-1.5 rounded-lg bg-error-container text-error hover:bg-error-container/80 text-label-md font-label-md transition-colors active:scale-[0.98] font-bold cursor-pointer';
+          btnTop.className = 'inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-error-container text-error hover:bg-error-container/80 text-xs font-bold transition-all active:scale-95 shadow-sm cursor-pointer shrink-0';
         }
+        if (btnTopText) btnTopText.textContent = 'Stop Broadcast';
         if (btnPauseText) btnPauseText.textContent = 'Pause Broadcast';
         if (pillText) pillText.textContent = 'Broadcasting Active';
         if (led) led.className = 'w-2 h-2 rounded-full bg-secondary animate-pulse';
         if (glow) glow.className = 'absolute -inset-1 rounded-full bg-secondary/30 blur-sm animate-pulse';
-        if (carrierEl) carrierEl.textContent = `Sending token as sound: ${band.label}`;
-        if (modeBadge) modeBadge.textContent = band.label;
         if (navChip) {
           navChip.className = 'hidden md:flex items-center gap-1.5 px-2.5 py-1 bg-surface-container rounded-full border border-secondary/30 shadow-inner';
-          navChip.innerHTML = '<span class="w-2 h-2 rounded-full bg-secondary animate-pulse"></span><span class="text-[11px] font-mono text-secondary font-bold tracking-wider">SOUND TOKEN ACTIVE</span>';
-        }
-        if (headerChip) {
-          headerChip.className = 'px-2.5 py-0.5 rounded text-label-sm font-label-sm bg-secondary/15 text-secondary border border-secondary/40 font-mono font-bold flex items-center gap-1.5';
-          headerChip.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-secondary animate-pulse"></span>SOUND TOKEN ACTIVE';
+          navChip.innerHTML = '<span class="w-2 h-2 rounded-full bg-secondary animate-pulse"></span><span class="text-[11px] font-mono text-secondary font-bold tracking-wider">ULTRASONIC ACTIVE</span>';
         }
       } else {
         if (btnTop) {
-          btnTop.textContent = 'Start Broadcast';
-          btnTop.className = 'inline-flex items-center px-3.5 py-1.5 rounded-lg bg-emerald-700 text-white hover:bg-emerald-600 text-label-md font-label-md transition-colors active:scale-[0.98] font-bold cursor-pointer';
+          btnTop.className = 'inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-700 text-white hover:bg-emerald-600 text-xs font-bold transition-all active:scale-95 shadow-sm cursor-pointer shrink-0';
         }
+        if (btnTopText) btnTopText.textContent = 'Start Broadcast';
         if (btnPauseText) btnPauseText.textContent = 'Resume Broadcast';
         if (pillText) pillText.textContent = 'Broadcast Stopped';
         if (led) led.className = 'w-2 h-2 rounded-full bg-outline';
         if (glow) glow.className = 'hidden';
-        if (carrierEl) carrierEl.textContent = 'Carrier: Standby / Muted (0.0 dB)';
-        if (modeBadge) modeBadge.textContent = 'Standby (Muted)';
-        if (snrEl) snrEl.textContent = 'SNR: 0.0 dB (Standby)';
-        if (pilotFooter) pilotFooter.textContent = 'Sync Tone: Standby';
+        if (snrEl) {
+          snrEl.textContent = 'SNR: 0.0 dB (Standby)';
+          snrEl.className = 'px-2.5 py-0.5 rounded bg-surface-container text-outline text-[11px] font-bold border border-outline-variant/40';
+        }
         const statDbLive = document.getElementById('stat-db-live');
         if (statDbLive) statDbLive.textContent = 'Measured: 0.0 dB SNR';
         if (tokenDisplay) tokenDisplay.textContent = '#STANDBY';
@@ -1097,11 +918,7 @@
         if (circle) circle.style.strokeDashoffset = 264;
         if (navChip) {
           navChip.className = 'hidden md:flex items-center gap-1.5 px-2.5 py-1 bg-surface-container rounded-full border border-outline-variant/30';
-          navChip.innerHTML = '<span class="w-2 h-2 rounded-full bg-outline"></span><span class="text-[11px] font-mono text-outline font-bold tracking-wider">BEACON MUTED</span>';
-        }
-        if (headerChip) {
-          headerChip.className = 'px-2.5 py-0.5 rounded text-label-sm font-label-sm bg-surface-container text-outline border border-outline-variant/30 font-mono font-bold flex items-center gap-1.5';
-          headerChip.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-outline"></span>Broadcast Stopped (Standby)';
+          navChip.innerHTML = '<span class="w-2 h-2 rounded-full bg-outline"></span><span class="text-[11px] font-mono text-outline font-bold tracking-wider">BEACON STANDBY</span>';
         }
       }
     }
@@ -1138,7 +955,6 @@
     async function toggleMicListener() {
       initAudioEngine();
       const btnMicText = document.getElementById('btn-mic-text');
-      const modeBadge = document.getElementById('fsk-mode-badge');
 
       if (!isMicListening) {
         try {
@@ -1147,7 +963,6 @@
           micSource.connect(analyser);
           isMicListening = true;
           if (btnMicText) btnMicText.textContent = 'Stop Mic Listener';
-          if (modeBadge) modeBadge.textContent = 'Live Room Microphone Input';
           startCanvasVisualizer();
         } catch (err) {
           showToast('Microphone access note: ' + err.message, 'info', 'Audio Hardware');
@@ -1159,7 +974,6 @@
         }
         isMicListening = false;
         if (btnMicText) btnMicText.textContent = 'Listen to Room Mic';
-        if (modeBadge) modeBadge.textContent = 'Web Audio FSK Synthesizer';
       }
     }
 
@@ -1299,7 +1113,7 @@
           ctx.stroke();
         }
 
-        const isSignalActive = analyser && (isBroadcasting || isMicListening);
+        const isSignalActive = analyser && audioCtx && audioCtx.state === 'running' && (isBroadcasting || isMicListening);
         const band = getSelectedBand();
         const bandMinHz = band.view ? band.view[0] : Math.min(band.sync, band.base) - 300;
         const bandMaxHz = band.view ? band.view[1] : Math.max(band.sync, band.base + band.step * 15) + 300;
@@ -1309,27 +1123,25 @@
         }
 
         if (isSignalActive) {
-          if (dataArray.length !== analyser.frequencyBinCount) {
-            // Keep sizes aligned if analyser initialized later
-          }
           const activeLen = analyser.frequencyBinCount;
           const activeBytes = activeLen === dataArray.length ? dataArray : new Uint8Array(activeLen);
           const activeFloats = activeLen === floatArray.length ? floatArray : new Float32Array(activeLen);
           analyser.getByteFrequencyData(activeBytes);
           analyser.getFloatFrequencyData(activeFloats);
 
-          const sampleRate = audioCtx ? audioCtx.sampleRate : 48000;
+          const sampleRate = audioCtx.sampleRate || 48000;
           const nyquist = sampleRate / 2;
           const binWidth = sampleRate / analyser.fftSize;
 
-          // True FFT dBFS & SNR measurement inside active ultrasonic/acoustic band
+          // True FFT dBFS & SNR measurement inside active band (clamped floor -110 dBFS)
           const bandStartBin = Math.max(1, Math.floor(bandMinHz / binWidth));
           const bandEndBin = Math.min(activeLen - 1, Math.ceil(bandMaxHz / binWidth));
           const bandDbVals = [];
-          let bandPeakDb = -120;
+          let bandPeakDb = -110;
           let bandPeakHz = band.sync;
           for (let b = bandStartBin; b <= bandEndBin; b++) {
-            const dbVal = Number.isFinite(activeFloats[b]) ? activeFloats[b] : -120;
+            const raw = activeFloats[b];
+            const dbVal = Number.isFinite(raw) ? Math.max(-110, Math.min(0, raw)) : -110;
             bandDbVals.push(dbVal);
             if (dbVal > bandPeakDb) {
               bandPeakDb = dbVal;
@@ -1337,7 +1149,7 @@
             }
           }
           bandDbVals.sort((a, b) => a - b);
-          const noiseFloorDb = bandDbVals.length ? bandDbVals[Math.floor(bandDbVals.length / 2)] : -120;
+          const noiseFloorDb = bandDbVals.length ? bandDbVals[Math.floor(bandDbVals.length / 2)] : -110;
           const snrDb = Math.max(0, bandPeakDb - noiseFloorDb);
 
           const nowMs = Date.now();
@@ -1346,7 +1158,6 @@
           }
 
           const snrEl = document.getElementById('fsk-snr-reading');
-          const pilotFooter = document.getElementById('fsk-pilot-footer');
           const statDbLive = document.getElementById('stat-db-live');
           const shownPeak = lastAcousticStats.peakDb !== null ? lastAcousticStats.peakDb : bandPeakDb;
           const shownSnr = lastAcousticStats.snrDb;
@@ -1354,20 +1165,16 @@
           if (snrEl) {
             if (shownSnr > 1.5) {
               snrEl.textContent = `Peak: ${shownPeak.toFixed(1)} dBFS • SNR: +${shownSnr.toFixed(1)} dB`;
-              snrEl.className = 'px-2.5 py-0.5 rounded bg-surface-container text-secondary text-[11px] font-bold border border-secondary/40 shadow-sm';
+              snrEl.className = 'px-2.5 py-0.5 rounded bg-surface-container text-secondary text-[11px] font-bold border border-secondary/40';
             } else {
               snrEl.textContent = `Floor: ${noiseFloorDb.toFixed(1)} dBFS • SNR: 0.0 dB`;
-              snrEl.className = 'px-2.5 py-0.5 rounded bg-surface-container text-outline text-[11px] font-bold border border-outline-variant/40 shadow-sm';
+              snrEl.className = 'px-2.5 py-0.5 rounded bg-surface-container text-outline text-[11px] font-bold border border-outline-variant/40';
             }
           }
-          if (pilotFooter) {
-            pilotFooter.textContent = shownSnr > 1.5
-              ? `Measured Peak: ${(lastAcousticStats.peakHz / 1000).toFixed(2)} kHz (${shownPeak.toFixed(1)} dBFS)`
-              : `Noise Floor: ${noiseFloorDb.toFixed(1)} dBFS (Between Frames)`;
-            pilotFooter.className = 'text-secondary font-bold';
-          }
           if (statDbLive) {
-            statDbLive.textContent = `Live: ${shownPeak.toFixed(1)} dBFS (+${shownSnr.toFixed(1)} dB SNR)`;
+            statDbLive.textContent = shownSnr > 1.5
+              ? `Live: ${shownPeak.toFixed(1)} dBFS (+${shownSnr.toFixed(1)} dB SNR)`
+              : `Measured: 0.0 dB SNR`;
           }
 
           // 1. Draw Real-Time FFT Spectrum Bars (38 discrete frequency bands)
@@ -1466,9 +1273,6 @@
             ctx.fillText(`▼ ${(band.sync / 1000).toFixed(1)} kHz SYNC`, Math.max(10, carrierX - 65), 12);
           }
 
-          // Update physical meters with genuine FFT bins only
-          updateFrequencyMeters(activeBytes, activeLen);
-
         } else {
           // Idle Standby Wave
           idlePhase += 0.04;
@@ -1485,8 +1289,6 @@
           ctx.fillStyle = 'rgba(148, 163, 184, 0.6)';
           ctx.font = '10px monospace';
           ctx.fillText('STANDBY • Start broadcast or room mic for live FFT spectrum & dB telemetry', 12, h / 2);
-
-          resetFrequencyMeters();
         }
 
         // Frequency Axis Labels along bottom
@@ -1502,43 +1304,6 @@
 
       if (animId) cancelAnimationFrame(animId);
       draw();
-    }
-
-    function updateFrequencyMeters(dataArray, bufferLength) {
-      if (!audioCtx) return;
-      const nyquist = audioCtx.sampleRate / 2;
-
-      const meters = [
-        { id: 'meter-175', freq: 17500 },
-        { id: 'meter-177', freq: 17760 },
-        { id: 'meter-180', freq: 18000 },
-        { id: 'meter-183', freq: 18310 },
-        { id: 'meter-185', freq: 18530 },
-        { id: 'meter-188', freq: 18750 },
-        { id: 'meter-190', freq: 18970 },
-        { id: 'meter-193', freq: 19300 }
-      ];
-
-      meters.forEach(m => {
-        const el = document.getElementById(m.id);
-        if (!el) return;
-        const bin = Math.min(bufferLength - 1, Math.max(0, Math.round((m.freq / nyquist) * bufferLength)));
-        const lo = Math.max(0, bin - 2);
-        const hi = Math.min(bufferLength - 1, bin + 2);
-        let energy = 0;
-        for (let b = lo; b <= hi; b++) {
-          if (dataArray[b] > energy) energy = dataArray[b];
-        }
-        const heightPx = Math.max(2, Math.round((energy / 255) * 44));
-        el.style.height = `${heightPx}px`;
-      });
-    }
-
-    function resetFrequencyMeters() {
-      ['meter-175', 'meter-177', 'meter-180', 'meter-183', 'meter-185', 'meter-188', 'meter-190', 'meter-193'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.style.height = '2px';
-      });
     }
 
     // backend sync
@@ -1699,14 +1464,6 @@
       if (bandSelect) {
         bandSelect.addEventListener('change', () => {
           const band = getSelectedBand();
-          const carrierEl = document.getElementById('fsk-carrier-status');
-          if (carrierEl) {
-            carrierEl.textContent = isBroadcasting ? `Sending token as sound: ${band.label}` : 'Carrier: Standby / Muted (0.0 dB)';
-          }
-          const modeBadge = document.getElementById('fsk-mode-badge');
-          if (modeBadge) {
-            modeBadge.textContent = isBroadcasting ? band.label : 'Standby (Muted)';
-          }
           const statFreq = document.getElementById('stat-freq-display');
           if (statFreq) {
             const minK = (Math.min(band.sync, band.base) / 1000).toFixed(1);
