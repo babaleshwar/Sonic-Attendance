@@ -8,9 +8,11 @@ import csv
 import random
 from datetime import datetime
 from flask import Flask, request, jsonify, send_from_directory, Response, redirect, send_file
+import xlsxwriter
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE_DIR, "sonicattend.db")
+EXCEL_PATH = os.path.join(BASE_DIR, "SonicAttend_Attendance_Master.xlsx")
 
 TEST_MODE = os.environ.get("SONIC_TEST_MODE", "0") == "1"
 ALLOW_DB_VIEW = os.environ.get("SONIC_ALLOW_DB_VIEW", "0") == "1"
@@ -42,7 +44,7 @@ def init_db():
         mobile TEXT NOT NULL,
         password_hash TEXT NOT NULL,
         bound_device_id TEXT NOT NULL,
-        device_name TEXT DEFAULT 'Pixel 8 (Registered Phone)',
+        device_name TEXT DEFAULT 'Registered Smartphone',
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )
     """)
@@ -67,7 +69,7 @@ def init_db():
         subject_code TEXT NOT NULL,
         subject_name TEXT NOT NULL,
         room_no TEXT NOT NULL,
-        frequency_khz REAL DEFAULT 19.25,
+        frequency_khz REAL DEFAULT 17.5,
         secret_seed TEXT NOT NULL,
         is_active INTEGER DEFAULT 1,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -257,6 +259,8 @@ def reset_db_endpoint():
 
 @app.route("/api/db/summary", methods=["GET"])
 def db_summary():
+    if not ALLOW_DB_VIEW:
+        return jsonify({"error": "Forbidden"}), 403
     conn = get_db()
     cursor = conn.cursor()
     tables = ["students", "faculty", "courses", "class_sessions", "attendance_records", "device_rebinding_tickets"]
@@ -482,52 +486,159 @@ def student_roster_summary(usn):
     cursor.execute("SELECT * FROM students WHERE usn = ?", (usn,))
     student = cursor.fetchone()
     if not student:
-        conn.close()
-        return jsonify({"success": False, "message": "Student not found"}), 404
+        cursor.execute("SELECT DISTINCT student_name FROM attendance_records WHERE usn = ? LIMIT 1", (usn,))
+        rec_row = cursor.fetchone()
+        if not rec_row:
+            conn.close()
+            return jsonify({
+                "success": True,
+                "student": {"usn": usn, "name": usn, "branch": "", "semester": "", "bound_device_id": "", "device_name": ""},
+                "overall": {
+                    "total_attended": 0,
+                    "total_classes_held": 0,
+                    "percentage": 0.0,
+                    "current_month": datetime.now().strftime("%Y-%m"),
+                    "month_attended": 0,
+                    "month_held": 0,
+                    "month_percentage": 0.0,
+                    "is_compliant": True,
+                    "vtu_status": "No classes recorded yet"
+                },
+                "subject_breakdown": [],
+                "monthly_breakdown": [],
+                "recent_logs": []
+            })
+        student = {
+            "usn": usn,
+            "name": rec_row["student_name"],
+            "branch": "",
+            "semester": "",
+            "bound_device_id": "",
+            "device_name": ""
+        }
 
-    cursor.execute("SELECT * FROM courses ORDER BY course_code")
-    courses = cursor.fetchall()
-
-    subject_breakdown = []
-    total_attended = 0
-    total_held = 0
-
-    for c in courses:
-        code = c["course_code"]
-        cursor.execute("SELECT COUNT(DISTINCT session_id) as held FROM class_sessions WHERE subject_code = ?", (code,))
-        held_count = cursor.fetchone()["held"] or 0
-
-        cursor.execute("SELECT COUNT(*) as att FROM attendance_records WHERE usn = ? AND subject_code = ? AND status = 'PRESENT'", (usn, code))
-        att_count = cursor.fetchone()["att"] or 0
-
-        total_attended += att_count
-        total_held += held_count
-
-        pct = round((att_count / max(1, held_count)) * 100, 1) if held_count > 0 else 100.0
-
-        subject_breakdown.append({
-            "course_code": code,
+    # Build subject catalog from courses table AND any held class_sessions
+    cursor.execute("SELECT course_code, course_name, faculty_name, faculty_id, room_no, credits FROM courses ORDER BY course_code")
+    subjects_map = {}
+    for c in cursor.fetchall():
+        subjects_map[c["course_code"]] = {
+            "course_code": c["course_code"],
             "course_name": c["course_name"],
             "faculty_name": c["faculty_name"],
             "room_no": c["room_no"],
-            "credits": c["credits"],
+            "credits": c["credits"]
+        }
+
+    cursor.execute("""
+    SELECT DISTINCT cs.subject_code, cs.subject_name, cs.room_no, cs.faculty_id,
+           COALESCE(f.name, cs.faculty_id, 'Subject Lecturer') as fac_name
+    FROM class_sessions cs
+    LEFT JOIN faculty f ON cs.faculty_id = f.faculty_id
+    ORDER BY cs.subject_code
+    """)
+    for cs in cursor.fetchall():
+        code = cs["subject_code"]
+        if code not in subjects_map:
+            subjects_map[code] = {
+                "course_code": code,
+                "course_name": cs["subject_name"] or code,
+                "faculty_name": cs["fac_name"] or "Subject Lecturer",
+                "room_no": cs["room_no"] or "",
+                "credits": 4
+            }
+
+    current_month = datetime.now().strftime("%Y-%m")
+    subject_breakdown = []
+    total_attended = 0
+    total_held = 0
+    month_attended_total = 0
+    month_held_total = 0
+
+    for code, meta in subjects_map.items():
+        cursor.execute("SELECT COUNT(DISTINCT session_id) as held FROM class_sessions WHERE subject_code = ?", (code,))
+        held_count = cursor.fetchone()["held"] or 0
+
+        cursor.execute("""
+        SELECT COUNT(DISTINCT session_id) as att
+        FROM attendance_records
+        WHERE usn = ? AND subject_code = ? AND status = 'PRESENT'
+        """, (usn, code))
+        att_count = cursor.fetchone()["att"] or 0
+
+        cursor.execute("""
+        SELECT COUNT(DISTINCT session_id) as m_held
+        FROM class_sessions
+        WHERE subject_code = ? AND strftime('%Y-%m', created_at) = ?
+        """, (code, current_month))
+        m_held = cursor.fetchone()["m_held"] or 0
+
+        cursor.execute("""
+        SELECT COUNT(DISTINCT session_id) as m_att
+        FROM attendance_records
+        WHERE usn = ? AND subject_code = ? AND status = 'PRESENT' AND substr(timestamp, 1, 7) = ?
+        """, (usn, code, current_month))
+        m_att = cursor.fetchone()["m_att"] or 0
+
+        total_attended += att_count
+        total_held += held_count
+        month_attended_total += m_att
+        month_held_total += m_held
+
+        pct = round((att_count / held_count) * 100, 1) if held_count > 0 else 0.0
+        m_pct = round((m_att / m_held) * 100, 1) if m_held > 0 else 0.0
+
+        subject_breakdown.append({
+            "course_code": code,
+            "course_name": meta["course_name"],
+            "faculty_name": meta["faculty_name"],
+            "room_no": meta["room_no"],
+            "credits": meta["credits"],
             "attended": att_count,
             "total_held": held_count,
             "percentage": pct,
-            "is_compliant": pct >= 75.0,
-            "status": "Safe (>= 75%)" if pct >= 75.0 else "Shortage Warning (< 75%)"
+            "month_attended": m_att,
+            "month_held": m_held,
+            "month_percentage": m_pct,
+            "is_compliant": (pct >= 75.0) if held_count > 0 else True,
+            "status": "No Classes Yet" if held_count == 0 else ("Safe (>= 75%)" if pct >= 75.0 else "Shortage Warning (< 75%)")
         })
 
-    overall_pct = round((total_attended / max(1, total_held)) * 100, 1) if total_held > 0 else 100.0
+    overall_pct = round((total_attended / total_held) * 100, 1) if total_held > 0 else 0.0
+    month_pct = round((month_attended_total / month_held_total) * 100, 1) if month_held_total > 0 else 0.0
 
-    # Recent Verified Ultrasonic Logs for this student
+    # Monthly overall trend across months with sessions
+    cursor.execute("""
+    SELECT strftime('%Y-%m', created_at) as ym, COUNT(DISTINCT session_id) as held
+    FROM class_sessions
+    GROUP BY ym
+    ORDER BY ym DESC
+    """)
+    monthly_breakdown = []
+    for m_row in cursor.fetchall():
+        ym = m_row["ym"]
+        if not ym:
+            continue
+        m_h = m_row["held"] or 0
+        cursor.execute("""
+        SELECT COUNT(DISTINCT session_id) as att
+        FROM attendance_records
+        WHERE usn = ? AND status = 'PRESENT' AND substr(timestamp, 1, 7) = ?
+        """, (usn, ym))
+        m_a = cursor.fetchone()["att"] or 0
+        monthly_breakdown.append({
+            "month": ym,
+            "attended": m_a,
+            "total_held": m_h,
+            "percentage": round((m_a / m_h) * 100, 1) if m_h > 0 else 0.0
+        })
+
     cursor.execute("""
     SELECT r.record_id, r.session_id, r.subject_code, r.timestamp, r.status, r.device_id, r.acoustic_token, c.subject_name, c.room_no
     FROM attendance_records r
     LEFT JOIN class_sessions c ON r.session_id = c.session_id
     WHERE r.usn = ? AND r.status = 'PRESENT'
     ORDER BY r.record_id DESC
-    LIMIT 10
+    LIMIT 20
     """, (usn,))
     recent_logs = [dict(r) for r in cursor.fetchall()]
 
@@ -547,10 +658,15 @@ def student_roster_summary(usn):
             "total_attended": total_attended,
             "total_classes_held": total_held,
             "percentage": overall_pct,
-            "is_compliant": overall_pct >= 75.0,
-            "vtu_status": "Eligible for VTU Exams" if overall_pct >= 75.0 else "VTU Exam Detention Warning"
+            "current_month": current_month,
+            "month_attended": month_attended_total,
+            "month_held": month_held_total,
+            "month_percentage": month_pct,
+            "is_compliant": (overall_pct >= 75.0) if total_held > 0 else True,
+            "vtu_status": "No Classes Yet" if total_held == 0 else ("Eligible (>= 75%)" if overall_pct >= 75.0 else "Shortage Warning (< 75%)")
         },
         "subject_breakdown": subject_breakdown,
+        "monthly_breakdown": monthly_breakdown,
         "recent_logs": recent_logs
     })
 
@@ -562,6 +678,10 @@ def session_reset():
     cursor.execute("DELETE FROM attendance_records WHERE session_id NOT LIKE 'SES-HIST-%'")
     conn.commit()
     conn.close()
+    try:
+        sync_excel_workbook()
+    except Exception:
+        pass
     return jsonify({"success": True, "message": "Live session attendance records cleared. Roster reset to 0."})
 
 # faculty routes
@@ -573,7 +693,7 @@ def faculty_register():
     mobile = data.get("mobile", "").strip()
     designation = data.get("designation", "Assistant Professor").strip()
     department = data.get("department", "Dept of Computer Science & Engineering").strip()
-    subject = data.get("subject", "CS501 - Machine Learning").strip()
+    subject = data.get("subject", "Classroom Session").strip()
     password = data.get("password", "").strip()
 
     if not name or not mobile or not password:
@@ -665,32 +785,13 @@ def session_start():
     data = request.get_json() or {}
     faculty_id = data.get("faculty_id", "").strip()
     faculty_name = data.get("faculty_name", "").strip()
-    subject_code = data.get("subject_code", "CS501").strip()
-    subject_name = data.get("subject_name", "Computer Science").strip()
+    subject_code = data.get("subject_code", "CLASS-01").strip()
+    subject_name = data.get("subject_name", "Classroom Session").strip()
     room_no = data.get("room_no", "Classroom 1").strip()
     frequency_khz = float(data.get("frequency_khz", 17.5))
 
     conn = get_db()
     cursor = conn.cursor()
-
-    # Verify that faculty exists in the database before starting a session
-    fac_row = None
-    if faculty_id:
-        cursor.execute("SELECT * FROM faculty WHERE faculty_id = ?", (faculty_id,))
-        fac_row = cursor.fetchone()
-    
-    if not fac_row:
-        cursor.execute("SELECT * FROM faculty LIMIT 1")
-        fac_row = cursor.fetchone()
-        if fac_row:
-            faculty_id = fac_row["faculty_id"]
-        elif faculty_id:
-            faculty_display_name = faculty_name or f"Faculty ({faculty_id})"
-            cursor.execute("""
-            INSERT INTO faculty (faculty_id, name, mobile, department, designation, subject, password_hash)
-            VALUES (?, ?, '9845123456', 'Dept of Computer Science & Engineering', 'Assistant Professor', ?, ?)
-            """, (faculty_id, faculty_display_name, subject_name, hash_password("facultyPass2026")))
-            conn.commit()
 
     # Look up course details from courses table if exists
     cursor.execute("SELECT * FROM courses WHERE course_code = ?", (subject_code,))
@@ -698,8 +799,63 @@ def session_start():
     if course_row:
         subject_name = course_row["course_name"]
         room_no = course_row["room_no"]
+        if not faculty_id and course_row["faculty_id"]:
+            faculty_id = course_row["faculty_id"]
+        if not faculty_name and course_row["faculty_name"]:
+            faculty_name = course_row["faculty_name"]
 
-    # Deactivate existing sessions
+    # Ensure explicit faculty_id is preserved and registered; only fall back if omitted
+    fac_row = None
+    if faculty_id:
+        cursor.execute("SELECT * FROM faculty WHERE faculty_id = ?", (faculty_id,))
+        fac_row = cursor.fetchone()
+        if not fac_row:
+            faculty_display_name = faculty_name or f"Faculty ({faculty_id})"
+            cursor.execute("""
+            INSERT INTO faculty (faculty_id, name, mobile, department, designation, subject, password_hash)
+            VALUES (?, ?, '', 'Dept of Computer Science & Engineering', 'Lecturer', ?, ?)
+            """, (faculty_id, faculty_display_name, subject_name, hash_password("facultyPass2026")))
+            conn.commit()
+    else:
+        cursor.execute("SELECT * FROM faculty LIMIT 1")
+        fac_row = cursor.fetchone()
+        if fac_row:
+            faculty_id = fac_row["faculty_id"]
+
+    # Reuse an already-active session for the same subject unless force_new is requested
+    force_new = bool(data.get("force_new", False))
+    if not force_new:
+        cursor.execute(
+            "SELECT * FROM class_sessions WHERE is_active = 1 AND subject_code = ? ORDER BY created_at DESC LIMIT 1",
+            (subject_code,)
+        )
+        existing_active = cursor.fetchone()
+        if existing_active:
+            cursor.execute(
+                "UPDATE class_sessions SET frequency_khz = ? WHERE session_id = ?",
+                (frequency_khz, existing_active["session_id"])
+            )
+            conn.commit()
+            session_id = existing_active["session_id"]
+            secret_seed = existing_active["secret_seed"]
+            conn.close()
+            return jsonify({
+                "success": True,
+                "message": f"Resumed active broadcast for {existing_active['subject_name']} ({subject_code})",
+                "session": {
+                    "session_id": session_id,
+                    "faculty_id": existing_active["faculty_id"],
+                    "subject_code": existing_active["subject_code"],
+                    "subject_name": existing_active["subject_name"],
+                    "room_no": existing_active["room_no"],
+                    "frequency_khz": frequency_khz,
+                    "current_token": get_current_totp(secret_seed),
+                    "seconds_left": get_token_seconds_left(),
+                    "is_active": True
+                }
+            })
+
+    # Deactivate existing sessions before starting a new one
     cursor.execute("UPDATE class_sessions SET is_active = 0 WHERE is_active = 1")
 
     rand_suffix = hashlib.md5(f"{time.time()}_{random.random()}".encode()).hexdigest()[:4].upper()
@@ -712,6 +868,10 @@ def session_start():
     """, (session_id, faculty_id, subject_code, subject_name, room_no, frequency_khz, secret_seed))
     conn.commit()
     conn.close()
+    try:
+        sync_excel_workbook()
+    except Exception:
+        pass
 
     current_token = get_current_totp(secret_seed)
     seconds_left = get_token_seconds_left()
@@ -836,7 +996,7 @@ def attendance_mark():
         })
 
     # DIRECT TESTING MODE: Device binding mismatch checks completely bypassed
-    bound_device_id = device_id or student["bound_device_id"] or "DEV-TEST-PHONE"
+    bound_device_id = device_id or student["bound_device_id"] or "DEV-UNBOUND"
     if device_id and device_id != student["bound_device_id"]:
         cursor.execute("UPDATE students SET bound_device_id = ? WHERE usn = ?", (bound_device_id, usn))
         conn.commit()
@@ -870,6 +1030,10 @@ def attendance_mark():
     """, (session_id, usn, student["name"], subject_code, now_str, bound_device_id, assigned_token))
     conn.commit()
     conn.close()
+    try:
+        sync_excel_workbook()
+    except Exception:
+        pass
 
     return jsonify({
         "success": True,
@@ -899,22 +1063,48 @@ def session_roster():
         cursor.execute("SELECT * FROM class_sessions ORDER BY created_at DESC LIMIT 1")
         session = cursor.fetchone()
 
+    cursor.execute("SELECT COUNT(*) as total FROM students")
+    total_students = cursor.fetchone()["total"]
+    today_prefix = datetime.now().strftime("%Y-%m-%d")
+
     if not session:
+        cursor.execute("""
+        SELECT r.record_id, r.usn, r.student_name, r.subject_code, r.timestamp, r.status, r.device_id, r.device_verified, r.acoustic_token, s.branch, s.semester
+        FROM attendance_records r
+        LEFT JOIN students s ON r.usn = s.usn
+        WHERE substr(r.timestamp, 1, 10) = ?
+        ORDER BY r.record_id DESC
+        """, (today_prefix,))
+        records = [dict(row) for row in cursor.fetchall()]
         conn.close()
-        return jsonify({"success": False, "records": [], "present_count": 0, "total_students": 0})
+        present_count = len([r for r in records if r["status"] == "PRESENT"])
+        return jsonify({
+            "success": True,
+            "session": None,
+            "records": records,
+            "present_count": present_count,
+            "total_students": total_students,
+            "attendance_percentage": round((present_count / max(1, total_students)) * 100, 1) if total_students else 0.0
+        })
 
     session_id = session["session_id"]
+    subject_code = session["subject_code"]
     cursor.execute("""
-    SELECT r.record_id, r.usn, r.student_name, r.timestamp, r.status, r.device_id, r.device_verified, r.acoustic_token, s.branch, s.semester
+    SELECT r.record_id, r.usn, r.student_name, r.subject_code, r.timestamp, r.status, r.device_id, r.device_verified, r.acoustic_token, s.branch, s.semester
     FROM attendance_records r
     LEFT JOIN students s ON r.usn = s.usn
     WHERE r.session_id = ?
+       OR (r.subject_code = ? AND substr(r.timestamp, 1, 10) = ?)
     ORDER BY r.record_id DESC
-    """, (session_id,))
-    records = [dict(row) for row in cursor.fetchall()]
+    """, (session_id, subject_code, today_prefix))
+    raw_records = [dict(row) for row in cursor.fetchall()]
+    seen_usns = set()
+    records = []
+    for row in raw_records:
+        if row["usn"] not in seen_usns:
+            seen_usns.add(row["usn"])
+            records.append(row)
 
-    cursor.execute("SELECT COUNT(*) as total FROM students")
-    total_students = cursor.fetchone()["total"]
     conn.close()
 
     present_count = len([r for r in records if r["status"] == "PRESENT"])
@@ -930,7 +1120,7 @@ def session_roster():
         },
         "present_count": present_count,
         "total_students": total_students,
-        "attendance_percentage": round((present_count / max(1, total_students)) * 100, 1),
+        "attendance_percentage": round((present_count / max(1, total_students)) * 100, 1) if total_students else 0.0,
         "records": records
     })
 
@@ -968,6 +1158,311 @@ def export_vtu_report():
         mimetype="text/csv",
         headers={"Content-Disposition": f"attachment;filename={filename}"}
     )
+
+def sync_excel_workbook(out_stream=None, filter_subject=None, filter_month=None):
+    """
+    Generates/updates a formatted multi-sheet Excel workbook (.xlsx) containing:
+    1. Daily Attendance Log (every ultrasonic attendance mark)
+    2. Subject & Monthly Avg (per-subject, per-lecturer, per-month averages with Excel formulas)
+    3. Student Overall Avg (overall average across all subjects)
+    """
+    conn = get_db()
+    cursor = conn.cursor()
+
+    # Load course and faculty metadata
+    cursor.execute("SELECT course_code, course_name, faculty_name, room_no FROM courses")
+    course_meta = {r["course_code"]: dict(r) for r in cursor.fetchall()}
+
+    cursor.execute("SELECT faculty_id, name FROM faculty")
+    faculty_names = {r["faculty_id"]: r["name"] for r in cursor.fetchall()}
+
+    cursor.execute("SELECT usn, name, branch, semester FROM students ORDER BY usn ASC")
+    all_students = {r["usn"]: dict(r) for r in cursor.fetchall()}
+
+    # Query detailed attendance logs
+    log_query = """
+    SELECT r.record_id, r.session_id, r.usn, r.student_name, r.subject_code,
+           r.timestamp, r.status, r.device_id, r.acoustic_token,
+           cs.subject_name, cs.faculty_id, cs.room_no
+    FROM attendance_records r
+    LEFT JOIN class_sessions cs ON r.session_id = cs.session_id
+    WHERE 1=1
+    """
+    params = []
+    if filter_subject:
+        log_query += " AND r.subject_code = ?"
+        params.append(filter_subject.strip().upper())
+    if filter_month:
+        log_query += " AND substr(r.timestamp, 1, 7) = ?"
+        params.append(filter_month.strip())
+    log_query += " ORDER BY r.record_id DESC"
+    cursor.execute(log_query, params)
+    log_rows = [dict(r) for r in cursor.fetchall()]
+
+    # Held sessions grouped by (subject_code, faculty_id, month)
+    sess_query = """
+    SELECT subject_code, subject_name, faculty_id, room_no,
+           strftime('%Y-%m', created_at) as ym,
+           COUNT(DISTINCT session_id) as held_count
+    FROM class_sessions
+    WHERE 1=1
+    """
+    s_params = []
+    if filter_subject:
+        sess_query += " AND subject_code = ?"
+        s_params.append(filter_subject.strip().upper())
+    if filter_month:
+        sess_query += " AND strftime('%Y-%m', created_at) = ?"
+        s_params.append(filter_month.strip())
+    sess_query += " GROUP BY subject_code, faculty_id, ym ORDER BY ym DESC, subject_code ASC"
+    cursor.execute(sess_query, s_params)
+    session_groups = [dict(r) for r in cursor.fetchall()]
+
+    # Map attended distinct sessions per (usn, subject_code, month)
+    cursor.execute("""
+    SELECT usn, subject_code, substr(timestamp, 1, 7) as ym,
+           COUNT(DISTINCT session_id) as att_count
+    FROM attendance_records
+    WHERE status = 'PRESENT'
+    GROUP BY usn, subject_code, ym
+    """)
+    att_map = {(r["usn"], r["subject_code"], r["ym"]): r["att_count"] for r in cursor.fetchall()}
+
+    conn.close()
+
+    target = out_stream if out_stream is not None else EXCEL_PATH
+    wb = xlsxwriter.Workbook(target, {"in_memory": out_stream is not None})
+
+    # Formats
+    hdr_fmt = wb.add_format({"bold": True, "bg_color": "#0F172A", "font_color": "#FFFFFF", "border": 1, "align": "center", "valign": "vcenter"})
+    title_fmt = wb.add_format({"bold": True, "font_size": 13, "font_color": "#065F46"})
+    sub_fmt = wb.add_format({"italic": True, "font_size": 10, "font_color": "#475569"})
+    cell_fmt = wb.add_format({"border": 1, "valign": "vcenter"})
+    center_fmt = wb.add_format({"border": 1, "align": "center", "valign": "vcenter"})
+    pct_fmt = wb.add_format({"border": 1, "align": "center", "valign": "vcenter", "num_format": "0.0\"%\""})
+    safe_fmt = wb.add_format({"border": 1, "align": "center", "bold": True, "bg_color": "#DCFCE7", "font_color": "#166534"})
+    warn_fmt = wb.add_format({"border": 1, "align": "center", "bold": True, "bg_color": "#FEE2E2", "font_color": "#991B1B"})
+
+    # Sheet 1: Daily Attendance Log
+    ws_log = wb.add_worksheet("Daily Attendance Log")
+    ws_log.write(0, 0, "SonicAttend — Verified Ultrasonic Attendance Log", title_fmt)
+    ws_log.write(1, 0, f"Generated: {datetime.now().strftime('%Y-%m-%d %I:%M %p')} • VSMSRKITE Nipani", sub_fmt)
+    log_headers = ["Sl No", "Date", "Month", "USN", "Student Name", "Subject Code", "Subject Name", "Lecturer", "Room", "Timestamp", "Acoustic Token", "Device ID", "Status"]
+    for col, h in enumerate(log_headers):
+        ws_log.write(3, col, h, hdr_fmt)
+        ws_log.set_column(col, col, 16)
+    ws_log.set_column(0, 0, 8)
+    ws_log.set_column(4, 4, 24)
+    ws_log.set_column(6, 7, 24)
+    ws_log.set_column(9, 9, 22)
+
+    if log_rows:
+        for idx, r in enumerate(log_rows, 1):
+            row_idx = 3 + idx
+            code = r["subject_code"]
+            c_info = course_meta.get(code, {})
+            subj_name = c_info.get("course_name") or r.get("subject_name") or code
+            lec_name = c_info.get("faculty_name") or faculty_names.get(r.get("faculty_id"), r.get("faculty_id") or "Subject Lecturer")
+            room = c_info.get("room_no") or r.get("room_no") or ""
+            ts = r["timestamp"] or ""
+            date_part = ts[:10] if len(ts) >= 10 else ""
+            month_part = ts[:7] if len(ts) >= 7 else ""
+            ws_log.write(row_idx, 0, idx, center_fmt)
+            ws_log.write(row_idx, 1, date_part, center_fmt)
+            ws_log.write(row_idx, 2, month_part, center_fmt)
+            ws_log.write(row_idx, 3, r["usn"], center_fmt)
+            ws_log.write(row_idx, 4, r["student_name"], cell_fmt)
+            ws_log.write(row_idx, 5, code, center_fmt)
+            ws_log.write(row_idx, 6, subj_name, cell_fmt)
+            ws_log.write(row_idx, 7, lec_name, cell_fmt)
+            ws_log.write(row_idx, 8, room, center_fmt)
+            ws_log.write(row_idx, 9, ts, center_fmt)
+            ws_log.write(row_idx, 10, f"#{r['acoustic_token']}", center_fmt)
+            ws_log.write(row_idx, 11, r["device_id"], center_fmt)
+            ws_log.write(row_idx, 12, r["status"], safe_fmt if r["status"] == "PRESENT" else warn_fmt)
+    else:
+        ws_log.write(4, 0, "No attendance records logged yet.", sub_fmt)
+
+    # Sheet 2: Subject & Monthly Avg
+    ws_mon = wb.add_worksheet("Subject & Monthly Avg")
+    ws_mon.write(0, 0, "Subject-Wise & Lecturer-Wise Monthly Average Attendance", title_fmt)
+    ws_mon.write(1, 0, "Automatically computes classes attended vs classes held per Subject, Lecturer, and Month", sub_fmt)
+    mon_headers = ["USN", "Student Name", "Subject Code", "Subject Name", "Lecturer", "Month", "Classes Attended", "Classes Held", "Monthly Avg %", "VTU Status (>=75%)"]
+    for col, h in enumerate(mon_headers):
+        ws_mon.write(3, col, h, hdr_fmt)
+        ws_mon.set_column(col, col, 17)
+    ws_mon.set_column(1, 1, 24)
+    ws_mon.set_column(3, 4, 24)
+
+    mon_row_num = 4
+    known_usns = sorted(all_students.keys())
+    if known_usns and session_groups:
+        for sg in session_groups:
+            code = sg["subject_code"]
+            ym = sg["ym"] or datetime.now().strftime("%Y-%m")
+            held = sg["held_count"] or 0
+            c_info = course_meta.get(code, {})
+            subj_name = c_info.get("course_name") or sg.get("subject_name") or code
+            lec_name = c_info.get("faculty_name") or faculty_names.get(sg.get("faculty_id"), sg.get("faculty_id") or "Subject Lecturer")
+            for u in known_usns:
+                st = all_students[u]
+                att = att_map.get((u, code, ym), 0)
+                excel_r = mon_row_num + 1
+                ws_mon.write(mon_row_num, 0, u, center_fmt)
+                ws_mon.write(mon_row_num, 1, st["name"], cell_fmt)
+                ws_mon.write(mon_row_num, 2, code, center_fmt)
+                ws_mon.write(mon_row_num, 3, subj_name, cell_fmt)
+                ws_mon.write(mon_row_num, 4, lec_name, cell_fmt)
+                ws_mon.write(mon_row_num, 5, ym, center_fmt)
+                ws_mon.write_number(mon_row_num, 6, att, center_fmt)
+                ws_mon.write_number(mon_row_num, 7, held, center_fmt)
+                ws_mon.write_formula(mon_row_num, 8, f"=IF(H{excel_r}>0, ROUND(G{excel_r}/H{excel_r}*100, 1), 0)", pct_fmt)
+                ws_mon.write_formula(mon_row_num, 9, f'=IF(I{excel_r}>=75, "SAFE (>=75%)", "SHORTAGE (<75%)")', safe_fmt if (held == 0 or (att / held * 100) >= 75) else warn_fmt)
+                mon_row_num += 1
+    else:
+        ws_mon.write(4, 0, "No sessions or student attendance recorded yet.", sub_fmt)
+
+    # Sheet 3: Student Overall Avg
+    ws_ovr = wb.add_worksheet("Student Overall Avg")
+    ws_ovr.write(0, 0, "Student Overall Attendance Average (All Subjects Combined)", title_fmt)
+    ws_ovr.write(1, 0, "Combined summary across all subjects & lecturers", sub_fmt)
+    ovr_headers = ["USN", "Student Name", "Total Attended", "Total Held", "Overall Avg %", "VTU Compliance"]
+    for col, h in enumerate(ovr_headers):
+        ws_ovr.write(3, col, h, hdr_fmt)
+        ws_ovr.set_column(col, col, 18)
+    ws_ovr.set_column(1, 1, 24)
+
+    total_held_all = sum(sg["held_count"] for sg in session_groups)
+    if known_usns:
+        for idx, u in enumerate(known_usns):
+            r_idx = 4 + idx
+            excel_r = r_idx + 1
+            st = all_students[u]
+            total_att_u = sum(v for (su, sc, sym), v in att_map.items() if su == u and (not filter_subject or sc == filter_subject.upper()) and (not filter_month or sym == filter_month))
+            ws_ovr.write(r_idx, 0, u, center_fmt)
+            ws_ovr.write(r_idx, 1, st["name"], cell_fmt)
+            ws_ovr.write_number(r_idx, 2, total_att_u, center_fmt)
+            ws_ovr.write_number(r_idx, 3, total_held_all, center_fmt)
+            ws_ovr.write_formula(r_idx, 4, f"=IF(D{excel_r}>0, ROUND(C{excel_r}/D{excel_r}*100, 1), 0)", pct_fmt)
+            ws_ovr.write_formula(r_idx, 5, f'=IF(E{excel_r}>=75, "ELIGIBLE (>=75%)", "SHORTAGE (<75%)")', safe_fmt if (total_held_all == 0 or (total_att_u / total_held_all * 100) >= 75) else warn_fmt)
+    else:
+        ws_ovr.write(4, 0, "No student attendance recorded yet.", sub_fmt)
+
+    wb.close()
+
+@app.route("/api/export/excel", methods=["GET"])
+def export_excel_workbook():
+    filter_subject = request.args.get("subject_code", "").strip() or None
+    filter_month = request.args.get("month", "").strip() or None
+    buf = io.BytesIO()
+    sync_excel_workbook(out_stream=buf, filter_subject=filter_subject, filter_month=filter_month)
+    buf.seek(0)
+    filename = f"SonicAttend_Attendance_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
+    return send_file(
+        buf,
+        as_attachment=True,
+        download_name=filename,
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+
+@app.route("/api/analytics/monthly", methods=["GET"])
+def analytics_monthly():
+    """Returns per-subject, per-lecturer, per-month attendance averages across all students."""
+    month = request.args.get("month", "").strip() or datetime.now().strftime("%Y-%m")
+    conn = get_db()
+    cursor = conn.cursor()
+
+    cursor.execute("SELECT course_code, course_name, faculty_name, room_no FROM courses ORDER BY course_code")
+    courses = {r["course_code"]: dict(r) for r in cursor.fetchall()}
+
+    cursor.execute("""
+    SELECT cs.subject_code, cs.subject_name, cs.faculty_id,
+           COALESCE(f.name, cs.faculty_id, 'Subject Lecturer') as fac_name,
+           COUNT(DISTINCT cs.session_id) as held_count
+    FROM class_sessions cs
+    LEFT JOIN faculty f ON cs.faculty_id = f.faculty_id
+    WHERE strftime('%Y-%m', cs.created_at) = ?
+    GROUP BY cs.subject_code, cs.faculty_id
+    ORDER BY cs.subject_code ASC
+    """, (month,))
+    sess_rows = cursor.fetchall()
+    subjects = []
+    total_students = cursor.execute("SELECT COUNT(*) FROM students").fetchone()[0]
+
+    for row in sess_rows:
+        code = row["subject_code"]
+        c_meta = courses.get(code, {})
+        att_marks = cursor.execute("""
+        SELECT COUNT(*) FROM attendance_records
+        WHERE subject_code = ? AND status = 'PRESENT' AND substr(timestamp, 1, 7) = ?
+        """, (code, month)).fetchone()[0]
+        held = row["held_count"] or 0
+        avg_pct = round((att_marks / max(1, held * max(1, total_students))) * 100, 1) if (held > 0 and total_students > 0) else 0.0
+        subjects.append({
+            "subject_code": code,
+            "subject_name": c_meta.get("course_name") or row["subject_name"] or code,
+            "lecturer_name": c_meta.get("faculty_name") or row["fac_name"],
+            "classes_held": held,
+            "total_present_marks": att_marks,
+            "monthly_class_avg_pct": avg_pct
+        })
+
+    conn.close()
+    return jsonify({"success": True, "month": month, "total_students": total_students, "subjects": subjects})
+
+@app.route("/api/timetable/setup", methods=["POST"])
+def setup_timetable():
+    """Cleanly replaces or inserts real manual timetable, courses, and faculty entries."""
+    if not ALLOW_DB_VIEW:
+        return jsonify({"error": "Forbidden"}), 403
+    data = request.get_json() or {}
+    replace = bool(data.get("replace", False))
+    courses_in = data.get("courses", [])
+    periods_in = data.get("timetable", [])
+
+    conn = get_db()
+    cursor = conn.cursor()
+    if replace:
+        cursor.execute("DELETE FROM timetable")
+        cursor.execute("DELETE FROM courses")
+
+    for c in courses_in:
+        code = c.get("course_code", "").strip().upper()
+        name = c.get("course_name", "").strip()
+        fac_name = c.get("faculty_name", "").strip()
+        fac_id = c.get("faculty_id", "").strip() or f"FAC-{code}"
+        room = c.get("room_no", "").strip()
+        credits = int(c.get("credits", 4))
+        if code and name:
+            cursor.execute("""
+            INSERT OR REPLACE INTO courses (course_code, course_name, faculty_name, faculty_id, room_no, credits)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """, (code, name, fac_name, fac_id, room, credits))
+            if fac_name:
+                cursor.execute("""
+                INSERT OR IGNORE INTO faculty (faculty_id, name, mobile, department, designation, subject, password_hash)
+                VALUES (?, ?, '', 'Dept of Computer Science & Engineering', 'Lecturer', ?, ?)
+                """, (fac_id, fac_name, f"{code} - {name}", hash_password("facultyPass2026")))
+
+    for p in periods_in:
+        cursor.execute("""
+        INSERT INTO timetable (day_of_week, period_no, course_code, course_name, faculty_name, room_no, start_time, end_time, is_lab)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            p.get("day_of_week", "Mon")[:3].capitalize(),
+            int(p.get("period_no", 1)),
+            p.get("course_code", "").strip().upper(),
+            p.get("course_name", "").strip(),
+            p.get("faculty_name", "").strip(),
+            p.get("room_no", "").strip(),
+            p.get("start_time", "").strip(),
+            p.get("end_time", "").strip(),
+            1 if p.get("is_lab") else 0
+        ))
+
+    conn.commit()
+    conn.close()
+    return jsonify({"success": True, "courses_saved": len(courses_in), "periods_saved": len(periods_in)})
 
 @app.route("/api/student/rebind-ticket", methods=["POST"])
 def student_rebind_ticket():
@@ -1068,7 +1563,7 @@ def export_vtu_sheet():
     subject_code = session["subject_code"] if session else "CSE"
     subject_name = session["subject_name"] if session else "Attendance Session"
     room_no = session["room_no"] if session else "Classroom 1"
-    freq_khz = session["frequency_khz"] if session else 19.25
+    freq_khz = session["frequency_khz"] if session else 17.5
     secret_seed = session["secret_seed"] if session else "LIVE"
 
     fac_name = "Course Instructor"
