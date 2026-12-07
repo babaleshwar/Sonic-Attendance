@@ -6,6 +6,7 @@
   <title>SonicAttend - Mobile Acoustic Receiver & Frequency Analyzer</title>
   <link rel="icon" type="image/png" href="/logo.png"/>
   <script src="/sonic_codec.js"></script>
+  <script src="/device_bind.js"></script>
   
   <link href="https://fonts.googleapis.com" rel="preconnect"/>
   <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
@@ -86,9 +87,15 @@
     </div>
 
     <div class="flex items-center gap-2">
+      <span id="header-device-chip" class="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-secondary-container/20 border border-secondary/30 text-[10px] font-mono text-secondary">
+        --
+      </span>
       <a href="/" title="Return to Home Hub" class="p-1.5 rounded-lg bg-surface-container border border-outline-variant/40 text-on-surface-variant hover:text-on-surface transition-colors">
         <span class="material-symbols-outlined text-[18px]">home</span>
       </a>
+      <button type="button" onclick="studentSignOut()" title="Sign Out" class="p-1.5 rounded-lg bg-surface-container border border-outline-variant/40 text-error hover:bg-error-container/20 transition-colors cursor-pointer">
+        <span class="material-symbols-outlined text-[18px]">logout</span>
+      </button>
     </div>
   </header>
 
@@ -107,17 +114,18 @@
               <h2 id="student-name-display" class="text-base font-bold text-on-surface tracking-tight">Student Profile</h2>
               <span class="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-secondary-container/20 text-secondary border border-secondary/40">BOUND</span>
             </div>
-            <div class="flex items-center gap-2 mt-0.5 text-xs text-on-surface-variant font-mono">
+            <div class="flex items-center gap-2 mt-0.5 text-xs text-on-surface-variant font-mono flex-wrap">
               <span id="student-usn-display" class="text-primary font-bold">--</span>
               <span>•</span>
-              <span id="student-dept-display">Set USN for Attendance</span>
+              <span id="student-dept-display">Bound Email &amp; Phone</span>
             </div>
+            <p id="student-email-display" class="text-[11px] text-tertiary font-mono mt-0.5"></p>
           </div>
         </div>
 
-        <button type="button" onclick="changeStudentUSN()" title="Set or Change USN" class="px-2 py-1 rounded-lg bg-surface-container-high hover:bg-surface-bright border border-outline-variant/40 text-xs text-tertiary flex items-center gap-1 transition-all cursor-pointer">
-          <span class="material-symbols-outlined text-[14px]">edit</span>
-          <span id="btn-edit-usn-label">Set USN</span>
+        <button type="button" onclick="studentSignOut()" title="Sign out of bound account" class="px-2.5 py-1 rounded-lg bg-surface-container-high hover:bg-error-container/20 border border-outline-variant/40 text-xs text-error flex items-center gap-1 transition-all cursor-pointer shrink-0">
+          <span class="material-symbols-outlined text-[14px]">logout</span>
+          <span id="btn-edit-usn-label">Sign Out</span>
         </button>
       </div>
     </section>
@@ -294,13 +302,9 @@
     let isClassActive = false;
     let recentDecodedFrames = [];
 
-    function getOrCreateDeviceId() {
-      let devId = localStorage.getItem('sonic_device_id');
-      if (!devId) {
-        devId = 'DEV-' + Math.random().toString(36).substring(2, 6).toUpperCase() + Math.random().toString(36).substring(2, 6).toUpperCase();
-        localStorage.setItem('sonic_device_id', devId);
-      }
-      return devId;
+    async function getHardwareDeviceId() {
+      if (window.SonicDevice) return await SonicDevice.getDeviceId();
+      return localStorage.getItem('sonic_device_id') || '';
     }
 
     function getSavedStudent() {
@@ -309,14 +313,11 @@
         return {
           usn: '',
           name: '',
-          bound_device_id: getOrCreateDeviceId(),
+          email: '',
+          bound_device_id: localStorage.getItem('sonic_device_id') || '',
           semester: '',
           branch: ''
         };
-      }
-      if (!saved.bound_device_id || saved.bound_device_id === 'DEV-TEST-PHONE') {
-        saved.bound_device_id = getOrCreateDeviceId();
-        localStorage.setItem('current_student', JSON.stringify(saved));
       }
       return saved;
     }
@@ -326,22 +327,24 @@
       const nameEl = document.getElementById('student-name-display');
       const usnEl = document.getElementById('student-usn-display');
       const deptEl = document.getElementById('student-dept-display');
+      const emailEl = document.getElementById('student-email-display');
       const avatarEl = document.getElementById('student-avatar-initials');
-      const btnUsnLbl = document.getElementById('btn-edit-usn-label');
+      const chipEl = document.getElementById('header-device-chip');
 
       if (!s.usn) {
-        if (nameEl) nameEl.textContent = 'No Student Selected';
-        if (usnEl) usnEl.textContent = 'Tap Set USN';
-        if (deptEl) deptEl.textContent = s.bound_device_id;
+        if (nameEl) nameEl.textContent = 'Authentication Required';
+        if (usnEl) usnEl.textContent = '--';
+        if (deptEl) deptEl.textContent = 'Redirecting to login...';
+        if (emailEl) emailEl.textContent = '';
         if (avatarEl) avatarEl.textContent = '--';
-        if (btnUsnLbl) btnUsnLbl.textContent = 'Set USN';
         return;
       }
 
       if (nameEl) nameEl.textContent = s.name || s.usn;
       if (usnEl) usnEl.textContent = s.usn;
-      if (deptEl) deptEl.textContent = [s.semester, s.branch].filter(Boolean).join(' ') || s.bound_device_id;
-      if (btnUsnLbl) btnUsnLbl.textContent = 'Edit USN';
+      if (deptEl) deptEl.textContent = [s.semester, s.branch].filter(Boolean).join(' • ') || (s.bound_device_id || '');
+      if (emailEl) emailEl.textContent = [s.email, s.bound_device_id].filter(Boolean).join(' • ');
+      if (chipEl && s.bound_device_id) chipEl.textContent = '#' + s.bound_device_id;
       if (avatarEl) {
         const displayName = s.name || s.usn;
         const parts = displayName.split(' ').filter(Boolean);
@@ -349,23 +352,14 @@
       }
     }
 
+    async function studentSignOut() {
+      try { await fetch('/api/auth/logout', { method: 'POST' }); } catch (e) {}
+      localStorage.removeItem('current_student');
+      window.location.href = '/login';
+    }
+
     function changeStudentUSN() {
-      const s = getSavedStudent();
-      const newUsn = prompt('Enter Your Student USN (e.g. 2VS24CS050):', s.usn || '');
-      if (newUsn && newUsn.trim()) {
-        s.usn = newUsn.trim().toUpperCase();
-        const newName = prompt('Enter Your Full Name:', s.name || '');
-        if (newName && newName.trim()) s.name = newName.trim();
-        else if (!s.name) s.name = s.usn;
-        s.bound_device_id = s.bound_device_id || getOrCreateDeviceId();
-        localStorage.setItem('current_student', JSON.stringify(s));
-        renderStudentCard();
-        loadStudentSummary();
-        loadStudentHistory();
-        showToast(`Student set to ${s.name} (${s.usn})`, 'info', 'Profile Updated');
-        return true;
-      }
-      return false;
+      window.location.href = '/login';
     }
 
     // Session synchronization
@@ -731,12 +725,13 @@
       try {
         const student = getSavedStudent();
         if (!student.usn) {
-          showToast('Please set your USN first.', 'error', 'USN Required');
+          showToast('Please sign in with your bound Student Email first.', 'error', 'Sign In Required');
+          setTimeout(() => { window.location.href = '/login'; }, 800);
           return;
         }
         const payload = {
           usn: student.usn,
-          device_id: student.bound_device_id || getOrCreateDeviceId(),
+          device_id: (await getHardwareDeviceId()) || student.bound_device_id,
           student_name: student.name || student.usn,
           acoustic_detected: true
         };
@@ -967,8 +962,31 @@
       }, 4000);
     }
 
-    // Initialize on page load
-    window.addEventListener('load', () => {
+    // Initialize on page load (verify authenticated student session + hardware binding)
+    window.addEventListener('load', async () => {
+      try {
+        const authRes = await fetch('/api/auth/me');
+        if (!authRes.ok) {
+          localStorage.removeItem('current_student');
+          window.location.href = '/login';
+          return;
+        }
+        const me = await authRes.json();
+        if (!me.authenticated || me.role !== 'student') {
+          window.location.href = '/login';
+          return;
+        }
+        localStorage.setItem('current_student', JSON.stringify(me.user));
+        const localDev = await getHardwareDeviceId();
+        if (me.user.bound_device_id && localDev && me.user.bound_device_id !== localDev) {
+          showToast(`Device Mismatch: Bound to ${me.user.bound_device_id}, current phone is ${localDev}.`, 'error', 'Hardware Locked');
+        }
+      } catch (e) {
+        if (!getSavedStudent().usn) {
+          window.location.href = '/login';
+          return;
+        }
+      }
       renderStudentCard();
       syncActiveSession();
       loadStudentSummary();

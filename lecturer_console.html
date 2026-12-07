@@ -182,6 +182,13 @@
           <span class="hidden sm:inline">Student View</span>
         </a>
 
+        <button onclick="openRebindModal()" title="Student Device Re-binding Tickets"
+          class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface-container border border-outline-variant/40 text-on-surface hover:border-purple-400 text-xs font-semibold transition-colors cursor-pointer">
+          <span class="material-symbols-outlined text-[16px] text-purple-300">phonelink_lock</span>
+          <span class="hidden md:inline">Re-binds</span>
+          <span id="rebind-pending-badge" class="hidden px-1.5 py-0.2 rounded-full bg-error text-white text-[10px] font-bold">0</span>
+        </button>
+
         <button id="btn-top-broadcast" onclick="toggleBroadcast()"
           class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-error-container text-error hover:bg-error-container/80 text-xs font-bold transition-all active:scale-95 shadow-sm cursor-pointer shrink-0">
           <span class="material-symbols-outlined text-[16px]">sensors</span>
@@ -242,6 +249,15 @@
             onclick="openEmergencyQRModal()">
             <span class="material-symbols-outlined">qr_code_2</span>
             <span class="text-label-md font-label-md">Fallback QR Code</span>
+          </a>
+
+          <a class="flex items-center justify-between text-on-surface-variant hover:bg-surface-container hover:text-on-surface rounded-lg px-space-md py-space-sm font-medium transition-colors cursor-pointer"
+            onclick="openRebindModal()">
+            <span class="flex items-center gap-space-sm">
+              <span class="material-symbols-outlined text-purple-300">phonelink_lock</span>
+              <span class="text-label-md font-label-md">Device Re-binds</span>
+            </span>
+            <span id="sidebar-rebind-badge" class="hidden px-1.5 py-0.5 rounded-full bg-error text-white text-[10px] font-bold">0</span>
           </a>
 
           <a class="flex items-center gap-space-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface rounded-lg px-space-md py-space-sm font-medium transition-colors cursor-pointer"
@@ -718,6 +734,29 @@
           class="flex-1 py-2 px-3 rounded-lg bg-secondary text-on-secondary hover:bg-secondary-fixed text-xs font-bold transition-all cursor-pointer">
           <span>Close Modal</span>
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Device Re-binding Approval Modal -->
+  <div id="rebind-tickets-modal"
+    class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/85 backdrop-blur-md p-4">
+    <div class="relative w-full max-w-lg bg-surface-container-low border border-purple-500/40 rounded-2xl shadow-2xl p-6 space-y-4 max-h-[85vh] flex flex-col">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2 text-purple-300">
+          <span class="material-symbols-outlined text-2xl">phonelink_lock</span>
+          <div>
+            <h3 class="text-sm font-bold text-on-surface uppercase tracking-wider">Device Re-binding Requests</h3>
+            <p class="text-[11px] text-on-surface-variant">Approve only when verifying a student's new physical phone.</p>
+          </div>
+        </div>
+        <button onclick="closeRebindModal()"
+          class="p-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface cursor-pointer">
+          <span class="material-symbols-outlined text-base">close</span>
+        </button>
+      </div>
+      <div id="rebind-tickets-list" class="flex-1 overflow-y-auto space-y-2.5 pr-1 text-xs">
+        <div class="text-center py-6 text-on-surface-variant">Loading re-binding requests...</div>
       </div>
     </div>
   </div>
@@ -1457,8 +1496,39 @@
         }
       } catch (e) { }
     }
-    window.addEventListener('DOMContentLoaded', () => {
+    window.addEventListener('DOMContentLoaded', async () => {
+      try {
+        const authRes = await fetch('/api/auth/me');
+        if (!authRes.ok) {
+          localStorage.removeItem('current_faculty');
+          window.location.href = '/faculty/login';
+          return;
+        }
+        const me = await authRes.json();
+        if (!me.authenticated || me.role !== 'faculty') {
+          window.location.href = '/faculty/login';
+          return;
+        }
+        const fac = me.user;
+        localStorage.setItem('current_faculty', JSON.stringify(fac));
+        const nameDisp = document.getElementById('facultyNameDisplay');
+        const sideDisp = document.getElementById('sidebarFacultyName');
+        const deptDisp = document.getElementById('facultyDeptDisplay');
+        const avatarDisp = document.getElementById('facultyAvatar');
+        if (nameDisp) nameDisp.textContent = fac.name;
+        if (sideDisp) sideDisp.textContent = `${fac.name} • ${fac.faculty_id}`;
+        if (deptDisp) deptDisp.textContent = fac.email || fac.department || 'Dept of CSE';
+        if (avatarDisp && fac.name) {
+          const pts = fac.name.replace(/Prof\.|Dr\./gi, '').trim().split(/\s+/).filter(Boolean);
+          avatarDisp.textContent = pts.length > 1 ? (pts[0][0] + pts[pts.length - 1][0]).toUpperCase() : fac.name.substring(0, 2).toUpperCase();
+        }
+      } catch (e) {
+        window.location.href = '/faculty/login';
+        return;
+      }
+
       populateConsoleCourses();
+      loadRebindTickets();
       startCanvasVisualizer();
       const bandSelect = document.getElementById('sonic-band-select');
       if (bandSelect) {
@@ -1477,8 +1547,84 @@
       }
     });
 
-    function facultySignOut() {
+    function openRebindModal() {
+      document.getElementById('rebind-tickets-modal')?.classList.remove('hidden');
+      loadRebindTickets();
+    }
+
+    function closeRebindModal() {
+      document.getElementById('rebind-tickets-modal')?.classList.add('hidden');
+    }
+
+    async function loadRebindTickets() {
+      try {
+        const res = await fetch('/api/faculty/rebind-tickets');
+        if (!res.ok) return;
+        const data = await res.json();
+        const tickets = data.tickets || [];
+        const pendingCount = tickets.filter(t => t.status === 'PENDING_HOD_APPROVAL').length;
+        ['rebind-pending-badge', 'sidebar-rebind-badge'].forEach(id => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          if (pendingCount > 0) {
+            el.textContent = String(pendingCount);
+            el.classList.remove('hidden');
+          } else {
+            el.classList.add('hidden');
+          }
+        });
+
+        const listEl = document.getElementById('rebind-tickets-list');
+        if (!listEl) return;
+        if (tickets.length === 0) {
+          listEl.innerHTML = '<div class="text-center py-8 text-on-surface-variant">No device re-binding tickets submitted yet.</div>';
+          return;
+        }
+        listEl.innerHTML = tickets.map(t => {
+          const isPending = t.status === 'PENDING_HOD_APPROVAL';
+          const badge = isPending
+            ? '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/40 font-mono text-[10px]">PENDING</span>'
+            : t.status === 'APPROVED'
+              ? '<span class="px-2 py-0.5 rounded bg-secondary/20 text-secondary border border-secondary/40 font-mono text-[10px]">APPROVED</span>'
+              : '<span class="px-2 py-0.5 rounded bg-error/20 text-error border border-error/40 font-mono text-[10px]">REJECTED</span>';
+          const actions = isPending ? `
+            <div class="flex gap-2 pt-2">
+              <button onclick="decideRebindTicket(${t.ticket_id}, 'approve')" class="flex-1 py-1.5 px-3 rounded-lg bg-secondary text-on-secondary font-bold text-xs cursor-pointer">Approve Re-bind</button>
+              <button onclick="decideRebindTicket(${t.ticket_id}, 'reject')" class="flex-1 py-1.5 px-3 rounded-lg bg-error/20 text-error border border-error/40 font-bold text-xs cursor-pointer">Reject</button>
+            </div>` : '';
+          return `
+            <div class="p-3.5 rounded-xl bg-surface-container border border-outline-variant/40 space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-bold text-on-surface">${t.student_name} (${t.usn})</span>
+                ${badge}
+              </div>
+              <div class="font-mono text-[11px] text-tertiary">${t.email || 'No email'}</div>
+              <div class="font-mono text-[11px] text-on-surface-variant">${t.old_device_id} → <span class="text-secondary font-bold">${t.new_device_id}</span></div>
+              <div class="text-[11px] text-on-surface-variant">Reason: ${t.reason}</div>
+              ${actions}
+            </div>`;
+        }).join('');
+      } catch (e) {}
+    }
+
+    async function decideRebindTicket(ticketId, decision) {
+      try {
+        const res = await fetch(`/api/faculty/rebind-tickets/${ticketId}/decide`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ decision })
+        });
+        const data = await res.json();
+        showToast(data.message || 'Updated.', res.ok ? 'success' : 'error', 'Device Binding');
+        loadRebindTickets();
+      } catch (e) {
+        showToast('Failed to update re-binding ticket.', 'error', 'Network Error');
+      }
+    }
+
+    async function facultySignOut() {
       if (confirm('Sign out from Lecturer Command Console?')) {
+        try { await fetch('/api/auth/logout', { method: 'POST' }); } catch (e) {}
         localStorage.removeItem('current_faculty');
         window.location.href = "/faculty/login";
       }

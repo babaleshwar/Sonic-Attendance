@@ -2,10 +2,15 @@ import os
 import sqlite3
 import hashlib
 import hmac
+import base64
+import json
 import time
 import io
 import csv
 import random
+import urllib.request
+import urllib.parse
+import urllib.error
 from datetime import datetime
 from flask import Flask, request, jsonify, send_from_directory, Response, redirect, send_file
 import xlsxwriter
@@ -16,10 +21,165 @@ EXCEL_PATH = os.path.join(BASE_DIR, "SonicAttend_Attendance_Master.xlsx")
 
 TEST_MODE = os.environ.get("SONIC_TEST_MODE", "0") == "1"
 ALLOW_DB_VIEW = os.environ.get("SONIC_ALLOW_DB_VIEW", "0") == "1"
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+AUTH_SECRET = os.environ.get("SONIC_AUTH_SECRET", "SonicAttend-Auth-Secret-2026-VSM")
+AUTH_COOKIE_NAME = "sonic_auth"
+DEVICE_COOKIE_NAME = "sonic_dev"
 
-PUBLIC_FILES = {"logo.png", "sonic_codec.js", "favicon.ico"}
+PUBLIC_FILES = {"logo.png", "sonic_codec.js", "device_bind.js", "favicon.ico"}
 
 app = Flask(__name__, static_folder=None)
+
+def normalize_email(email: str) -> str:
+    return (email or "").strip().lower()
+
+def is_valid_email(email: str) -> bool:
+    email = normalize_email(email)
+    if not email or "@" not in email or " " in email:
+        return False
+    local, _, domain = email.partition("@")
+    return bool(local and "." in domain and not domain.startswith(".") and not domain.endswith("."))
+
+def ensure_column(cursor, table: str, column: str, definition: str):
+    cursor.execute(f"PRAGMA table_info({table})")
+    cols = {row[1] for row in cursor.fetchall()}
+    if column not in cols:
+        cursor.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+
+def _b64u_encode(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+def _b64u_decode(text: str) -> bytes:
+    pad = "=" * ((4 - len(text) % 4) % 4)
+    return base64.urlsafe_b64decode(text + pad)
+
+def make_auth_cookie(role: str, user_id: str, email: str = "") -> str:
+    payload = json.dumps({
+        "role": role,
+        "id": user_id,
+        "email": normalize_email(email),
+        "exp": int(time.time()) + (86400 * 7)
+    }, separators=(",", ":")).encode("utf-8")
+    b64 = _b64u_encode(payload)
+    sig = hmac.new(AUTH_SECRET.encode("utf-8"), b64.encode("ascii"), hashlib.sha256).hexdigest()
+    return f"{b64}.{sig}"
+
+def read_auth_cookie():
+    token = request.cookies.get(AUTH_COOKIE_NAME, "")
+    if not token or "." not in token:
+        return None
+    b64, sig = token.rsplit(".", 1)
+    expected = hmac.new(AUTH_SECRET.encode("utf-8"), b64.encode("ascii"), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(sig, expected):
+        return None
+    try:
+        data = json.loads(_b64u_decode(b64).decode("utf-8"))
+        if int(data.get("exp", 0)) < int(time.time()):
+            return None
+        return data
+    except Exception:
+        return None
+
+def attach_auth_cookie(resp, role: str, user_id: str, email: str = ""):
+    resp.set_cookie(
+        AUTH_COOKIE_NAME,
+        make_auth_cookie(role, user_id, email),
+        max_age=86400 * 7,
+        httponly=True,
+        samesite="Lax",
+        path="/"
+    )
+    return resp
+
+def make_device_cookie(device_id: str) -> str:
+    payload = json.dumps({
+        "dev": device_id,
+        "exp": int(time.time()) + (86400 * 365)
+    }, separators=(",", ":")).encode("utf-8")
+    b64 = _b64u_encode(payload)
+    sig = hmac.new(AUTH_SECRET.encode("utf-8"), b64.encode("ascii"), hashlib.sha256).hexdigest()
+    return f"{b64}.{sig}"
+
+def read_device_cookie() -> str:
+    token = request.cookies.get(DEVICE_COOKIE_NAME, "")
+    if not token or "." not in token:
+        return ""
+    b64, sig = token.rsplit(".", 1)
+    expected = hmac.new(AUTH_SECRET.encode("utf-8"), b64.encode("ascii"), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(sig, expected):
+        return ""
+    try:
+        data = json.loads(_b64u_decode(b64).decode("utf-8"))
+        if int(data.get("exp", 0)) < int(time.time()):
+            return ""
+        return (data.get("dev") or "").strip()
+    except Exception:
+        return ""
+
+def attach_device_cookie(resp, device_id: str):
+    if device_id:
+        resp.set_cookie(
+            DEVICE_COOKIE_NAME,
+            make_device_cookie(device_id),
+            max_age=86400 * 365,
+            httponly=True,
+            samesite="Lax",
+            path="/"
+        )
+    return resp
+
+def is_same_bound_device(bound_device_id: str, client_device_id: str) -> bool:
+    if not bound_device_id:
+        return False
+    cookie_dev = read_device_cookie()
+    return (bool(client_device_id) and client_device_id == bound_device_id) or (bool(cookie_dev) and cookie_dev == bound_device_id)
+
+def get_auth_user():
+    claims = read_auth_cookie()
+    if not claims:
+        return None
+    role = claims.get("role")
+    uid = claims.get("id", "")
+    conn = get_db()
+    cursor = conn.cursor()
+    if role == "student":
+        cursor.execute("""
+            SELECT usn, name, email, branch, semester, mobile, bound_device_id, device_name, auth_provider, created_at
+            FROM students WHERE usn = ?
+        """, (uid,))
+        row = cursor.fetchone()
+        conn.close()
+        return {"role": "student", "user": dict(row)} if row else None
+    if role == "faculty":
+        cursor.execute("""
+            SELECT faculty_id, name, email, mobile, department, designation, subject, auth_provider, created_at
+            FROM faculty WHERE faculty_id = ?
+        """, (uid,))
+        row = cursor.fetchone()
+        conn.close()
+        return {"role": "faculty", "user": dict(row)} if row else None
+    conn.close()
+    return None
+
+def verify_google_id_token(credential: str):
+    if not credential:
+        raise ValueError("Missing Google credential token.")
+    url = f"https://oauth2.googleapis.com/tokeninfo?id_token={urllib.parse.quote(credential)}"
+    req = urllib.request.Request(url, headers={"Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=8) as resp:
+        info = json.loads(resp.read().decode("utf-8"))
+    email = normalize_email(info.get("email", ""))
+    verified = str(info.get("email_verified", "")).lower() == "true"
+    if not email or not verified:
+        raise ValueError("Google account email is missing or unverified.")
+    if GOOGLE_CLIENT_ID and info.get("aud") != GOOGLE_CLIENT_ID:
+        raise ValueError("Google token audience mismatch.")
+    return {
+        "email": email,
+        "name": (info.get("name") or email.split("@")[0]).strip(),
+        "sub": (info.get("sub") or "").strip(),
+        "picture": (info.get("picture") or "").strip()
+    }
 
 # db setup
 
@@ -39,12 +199,15 @@ def init_db():
     CREATE TABLE IF NOT EXISTS students (
         usn TEXT PRIMARY KEY,
         name TEXT NOT NULL,
+        email TEXT DEFAULT '',
         branch TEXT DEFAULT 'Computer Science & Engineering',
         semester TEXT DEFAULT '5th Sem',
         mobile TEXT NOT NULL,
         password_hash TEXT NOT NULL,
         bound_device_id TEXT NOT NULL,
         device_name TEXT DEFAULT 'Registered Smartphone',
+        auth_provider TEXT DEFAULT 'local',
+        google_sub TEXT DEFAULT '',
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )
     """)
@@ -53,11 +216,14 @@ def init_db():
     CREATE TABLE IF NOT EXISTS faculty (
         faculty_id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
+        email TEXT DEFAULT '',
         mobile TEXT NOT NULL,
         department TEXT DEFAULT 'Dept of Computer Science & Engineering',
         designation TEXT DEFAULT 'Assistant Professor',
         subject TEXT DEFAULT 'Computer Science',
         password_hash TEXT NOT NULL,
+        auth_provider TEXT DEFAULT 'local',
+        google_sub TEXT DEFAULT '',
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )
     """)
@@ -133,6 +299,19 @@ def init_db():
     )
     """)
 
+    ensure_column(cursor, "students", "email", "TEXT DEFAULT ''")
+    ensure_column(cursor, "students", "auth_provider", "TEXT DEFAULT 'local'")
+    ensure_column(cursor, "students", "google_sub", "TEXT DEFAULT ''")
+    ensure_column(cursor, "faculty", "email", "TEXT DEFAULT ''")
+    ensure_column(cursor, "faculty", "auth_provider", "TEXT DEFAULT 'local'")
+    ensure_column(cursor, "faculty", "google_sub", "TEXT DEFAULT ''")
+
+    try:
+        cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_students_email_unique ON students(LOWER(email)) WHERE TRIM(email) != ''")
+        cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_faculty_email_unique ON faculty(LOWER(email)) WHERE TRIM(email) != ''")
+    except Exception:
+        pass
+
     conn.commit()
     conn.close()
 
@@ -184,22 +363,27 @@ def add_cors_headers(response):
 def serve_index():
     return send_from_directory(BASE_DIR, "index.html")
 
-# DIRECT TESTING MODE: All login & registration routes permanently disabled & redirected
 @app.route("/login")
-@app.route("/register")
 @app.route("/login.html")
+def serve_student_login():
+    return send_from_directory(BASE_DIR, "login.html")
+
+@app.route("/register")
 @app.route("/student_register.html")
-def redirect_to_attendance():
-    return redirect("/attendance", code=302)
+def serve_student_register():
+    return send_from_directory(BASE_DIR, "student_register.html")
 
 @app.route("/attendance")
 def serve_attendance():
     return send_from_directory(BASE_DIR, "student_attendance.html")
 
-@app.route("/faculty")
 @app.route("/faculty/login")
 @app.route("/lecturer/login")
 @app.route("/lecturer_login.html")
+def serve_faculty_login():
+    return send_from_directory(BASE_DIR, "lecturer_login.html")
+
+@app.route("/faculty")
 @app.route("/faculty/console")
 @app.route("/lecturer/console")
 @app.route("/lecturer_console.html")
@@ -292,87 +476,357 @@ def serve_static(filename):
 
 # student routes
 
+@app.route("/api/auth/config", methods=["GET"])
+def auth_config():
+    return jsonify({
+        "success": True,
+        "google_enabled": bool(GOOGLE_CLIENT_ID),
+        "google_client_id": GOOGLE_CLIENT_ID
+    })
+
+@app.route("/api/auth/me", methods=["GET"])
+def auth_me():
+    auth = get_auth_user()
+    if not auth:
+        return jsonify({"success": False, "authenticated": False, "message": "Not signed in."}), 401
+    return jsonify({
+        "success": True,
+        "authenticated": True,
+        "role": auth["role"],
+        "user": auth["user"]
+    })
+
+@app.route("/api/auth/logout", methods=["POST"])
+def auth_logout():
+    resp = jsonify({"success": True, "message": "Signed out successfully."})
+    resp.set_cookie(AUTH_COOKIE_NAME, "", max_age=0, httponly=True, samesite="Lax", path="/")
+    return resp
+
+@app.route("/api/auth/google", methods=["POST"])
+def auth_google():
+    if not GOOGLE_CLIENT_ID:
+        return jsonify({
+            "success": False,
+            "message": "Google Sign-In is not configured on this server (GOOGLE_CLIENT_ID missing). Please use Email & Password."
+        }), 503
+
+    data = request.get_json() or {}
+    credential = data.get("credential", "").strip()
+    role = data.get("role", "student").strip().lower()
+    device_id = data.get("device_id", "").strip()
+    device_name = data.get("device_name", "Student Smartphone").strip()
+
+    try:
+        ginfo = verify_google_id_token(credential)
+    except (ValueError, urllib.error.URLError, json.JSONDecodeError) as exc:
+        return jsonify({"success": False, "message": f"Google verification failed: {exc}"}), 401
+
+    email = ginfo["email"]
+    sub = ginfo["sub"]
+    gname = ginfo["name"]
+    conn = get_db()
+    cursor = conn.cursor()
+
+    if role == "faculty":
+        cursor.execute("SELECT * FROM faculty WHERE LOWER(email) = ? OR (google_sub != '' AND google_sub = ?)", (email, sub))
+        fac = cursor.fetchone()
+        if fac:
+            if not fac["google_sub"] and sub:
+                cursor.execute("UPDATE faculty SET google_sub = ?, auth_provider = ? WHERE faculty_id = ?", (sub, "google", fac["faculty_id"]))
+                conn.commit()
+            conn.close()
+            fac_obj = {
+                "faculty_id": fac["faculty_id"],
+                "name": fac["name"],
+                "email": fac["email"],
+                "mobile": fac["mobile"],
+                "department": fac["department"],
+                "designation": fac["designation"],
+                "subject": fac["subject"],
+                "auth_provider": "google"
+            }
+            resp = jsonify({"success": True, "role": "faculty", "faculty": fac_obj, "message": f"Welcome, {fac['name']}!"})
+            return attach_auth_cookie(resp, "faculty", fac["faculty_id"], email)
+
+        mobile = data.get("mobile", "").strip()
+        designation = data.get("designation", "Assistant Professor").strip()
+        department = data.get("department", "Dept of Computer Science & Engineering").strip()
+        subject = data.get("subject", "Classroom Session").strip()
+        name = (data.get("name") or gname).strip()
+
+        if not mobile:
+            conn.close()
+            return jsonify({
+                "success": False,
+                "needs_profile": True,
+                "role": "faculty",
+                "google_profile": {"email": email, "name": name, "sub": sub},
+                "message": "Complete your faculty mobile and subject details to finish Google signup."
+            }), 202
+
+        cursor.execute("SELECT faculty_id FROM faculty WHERE mobile = ?", (mobile,))
+        if cursor.fetchone():
+            conn.close()
+            return jsonify({"success": False, "message": "A faculty profile with this mobile number already exists."}), 409
+
+        cursor.execute("SELECT COUNT(*) as cnt FROM faculty")
+        cnt = cursor.fetchone()["cnt"] + 1
+        initials = "".join([part[0].upper() for part in name.replace("Prof.", "").replace("Dr.", "").split()[:2]]) or "FC"
+        faculty_id = f"VSM-CSE-{initials}{cnt:02d}"
+        local_pwd = data.get("password", "").strip() or f"google:{sub}:{AUTH_SECRET}"
+
+        cursor.execute("""
+            INSERT INTO faculty (faculty_id, name, email, mobile, department, designation, subject, password_hash, auth_provider, google_sub)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'google', ?)
+        """, (faculty_id, name, email, mobile, department, designation, subject, hash_password(local_pwd), sub))
+        conn.commit()
+        conn.close()
+
+        fac_obj = {
+            "faculty_id": faculty_id,
+            "name": name,
+            "email": email,
+            "mobile": mobile,
+            "department": department,
+            "designation": designation,
+            "subject": subject,
+            "auth_provider": "google"
+        }
+        resp = jsonify({"success": True, "role": "faculty", "faculty": fac_obj, "message": f"Faculty {name} bound to Google ({email})."})
+        resp.status_code = 201
+        return attach_auth_cookie(resp, "faculty", faculty_id, email)
+
+    cursor.execute("SELECT * FROM students WHERE LOWER(email) = ? OR (google_sub != '' AND google_sub = ?)", (email, sub))
+    student = cursor.fetchone()
+    if student:
+        if not TEST_MODE:
+            cookie_dev = read_device_cookie()
+            if not device_id and not cookie_dev:
+                conn.close()
+                return jsonify({"success": False, "message": "Hardware device fingerprint is required."}), 400
+            if not is_same_bound_device(student["bound_device_id"], device_id):
+                conn.close()
+                return jsonify({
+                    "success": False,
+                    "error_code": "device_mismatch",
+                    "usn": student["usn"],
+                    "email": student["email"],
+                    "bound_device_id": student["bound_device_id"],
+                    "current_device_id": device_id or cookie_dev,
+                    "message": f"Hardware Device Mismatch: {student['usn']} ({student['email']}) is bound to device {student['bound_device_id']}, not this device ({device_id or cookie_dev}). Request a Device Re-binding Ticket for Lecturer approval."
+                }), 403
+
+        if not student["google_sub"] and sub:
+            cursor.execute("UPDATE students SET google_sub = ?, auth_provider = ? WHERE usn = ?", (sub, "google", student["usn"]))
+            conn.commit()
+        conn.close()
+        stu_obj = {
+            "usn": student["usn"],
+            "name": student["name"],
+            "email": student["email"],
+            "branch": student["branch"],
+            "semester": student["semester"],
+            "mobile": student["mobile"],
+            "bound_device_id": student["bound_device_id"],
+            "device_name": student["device_name"],
+            "auth_provider": "google"
+        }
+        resp = jsonify({"success": True, "role": "student", "student": stu_obj, "message": f"Verified via Google on bound device {stu_obj['bound_device_id']}."})
+        attach_device_cookie(resp, student["bound_device_id"])
+        return attach_auth_cookie(resp, "student", student["usn"], email)
+
+    usn = data.get("usn", "").strip().upper()
+    mobile = data.get("mobile", "").strip()
+    name = (data.get("name") or gname).strip()
+    branch = data.get("branch", "Computer Science & Engineering").strip()
+    semester = data.get("semester", "5th Sem").strip()
+
+    if not usn or not mobile:
+        conn.close()
+        return jsonify({
+            "success": False,
+            "needs_profile": True,
+            "role": "student",
+            "google_profile": {"email": email, "name": name, "sub": sub},
+            "message": "Enter your USN and Mobile number once to bind this Google account and phone."
+        }), 202
+
+    if not device_id:
+        conn.close()
+        return jsonify({"success": False, "message": "Hardware device fingerprint is required."}), 400
+
+    cursor.execute("SELECT usn FROM students WHERE usn = ?", (usn,))
+    if cursor.fetchone():
+        conn.close()
+        return jsonify({"success": False, "message": f"USN {usn} is already registered to another account."}), 409
+
+    if not TEST_MODE:
+        cursor.execute("SELECT usn, email FROM students WHERE bound_device_id = ?", (device_id,))
+        dev_owner = cursor.fetchone()
+        if dev_owner:
+            conn.close()
+            return jsonify({
+                "success": False,
+                "message": f"Device {device_id} is already bound to USN {dev_owner['usn']}. One phone can only bind to one student."
+            }), 409
+
+    local_pwd = data.get("password", "").strip() or f"google:{sub}:{AUTH_SECRET}"
+    cursor.execute("""
+        INSERT INTO students (usn, name, email, branch, semester, mobile, password_hash, bound_device_id, device_name, auth_provider, google_sub)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'google', ?)
+    """, (usn, name, email, branch, semester, mobile, hash_password(local_pwd), device_id, device_name, sub))
+    conn.commit()
+    conn.close()
+
+    stu_obj = {
+        "usn": usn,
+        "name": name,
+        "email": email,
+        "branch": branch,
+        "semester": semester,
+        "mobile": mobile,
+        "bound_device_id": device_id,
+        "device_name": device_name,
+        "auth_provider": "google"
+    }
+    resp = jsonify({"success": True, "role": "student", "student": stu_obj, "message": f"Google account ({email}) bound to USN {usn} & device {device_id}."})
+    resp.status_code = 201
+    attach_device_cookie(resp, device_id)
+    return attach_auth_cookie(resp, "student", usn, email)
+
 @app.route("/api/student/register", methods=["POST"])
 def student_register():
     data = request.get_json() or {}
     usn = data.get("usn", "").strip().upper()
     name = data.get("name", "").strip()
+    email = normalize_email(data.get("email", ""))
     branch = data.get("branch", "Computer Science & Engineering").strip()
     semester = data.get("semester", "5th Sem").strip()
     mobile = data.get("mobile", "").strip()
     password = data.get("password", "").strip()
-    device_id = data.get("device_id", "").strip() or "DEV-AUTO-" + hashlib.md5(f"{usn}:{time.time()}".encode()).hexdigest()[:4].upper()
+    device_id = data.get("device_id", "").strip()
     device_name = data.get("device_name", "Student Smartphone").strip()
 
-    if not usn or not name or not mobile or not password:
-        return jsonify({"success": False, "message": "All fields (USN, Name, Mobile, Password) are required."}), 400
+    if not usn or not name or not email or not mobile or not password:
+        return jsonify({"success": False, "message": "USN, Full Name, Email (Gmail), Mobile, and Password are required."}), 400
+
+    if not is_valid_email(email):
+        return jsonify({"success": False, "message": "Please enter a valid Email / Gmail address."}), 400
+
+    if not device_id:
+        return jsonify({"success": False, "message": "Hardware device fingerprint is missing. Reload and try again."}), 400
 
     conn = get_db()
     cursor = conn.cursor()
     cursor.execute("SELECT usn FROM students WHERE usn = ?", (usn,))
     if cursor.fetchone():
         conn.close()
-        return jsonify({"success": False, "message": f"USN {usn} is already registered. Please login directly."}), 409
+        return jsonify({"success": False, "message": f"USN {usn} is already registered. Please sign in instead."}), 409
+
+    cursor.execute("SELECT usn FROM students WHERE LOWER(email) = ?", (email,))
+    if cursor.fetchone():
+        conn.close()
+        return jsonify({"success": False, "message": f"Email {email} is already bound to another student USN."}), 409
+
+    if not TEST_MODE:
+        cursor.execute("SELECT usn FROM students WHERE bound_device_id = ?", (device_id,))
+        existing_dev = cursor.fetchone()
+        if existing_dev:
+            conn.close()
+            return jsonify({
+                "success": False,
+                "message": f"This phone ({device_id}) is already bound to USN {existing_dev['usn']}. Strict 1-Device-per-Student binding enforced."
+            }), 409
 
     cursor.execute("""
-    INSERT INTO students (usn, name, branch, semester, mobile, password_hash, bound_device_id, device_name)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    """, (usn, name, branch, semester, mobile, hash_password(password), device_id, device_name))
+    INSERT INTO students (usn, name, email, branch, semester, mobile, password_hash, bound_device_id, device_name, auth_provider)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'local')
+    """, (usn, name, email, branch, semester, mobile, hash_password(password), device_id, device_name))
     conn.commit()
     conn.close()
 
-    return jsonify({
+    student_obj = {
+        "usn": usn,
+        "name": name,
+        "email": email,
+        "branch": branch,
+        "semester": semester,
+        "mobile": mobile,
+        "bound_device_id": device_id,
+        "device_name": device_name,
+        "auth_provider": "local"
+    }
+    resp = jsonify({
         "success": True,
-        "message": f"Student {name} ({usn}) successfully registered and cryptographically bound to device.",
-        "student": {
-            "usn": usn,
-            "name": name,
-            "branch": branch,
-            "semester": semester,
-            "mobile": mobile,
-            "bound_device_id": device_id,
-            "device_name": device_name
-        }
-    }), 201
+        "message": f"Account created! {email} and USN {usn} are now bound to {device_id}.",
+        "student": student_obj
+    })
+    resp.status_code = 201
+    attach_device_cookie(resp, device_id)
+    return attach_auth_cookie(resp, "student", usn, email)
 
 @app.route("/api/student/login", methods=["POST"])
 def student_login():
     data = request.get_json() or {}
-    usn = data.get("usn", "").strip().upper()
+    identifier = (data.get("identifier") or data.get("email") or data.get("usn") or "").strip()
     password = data.get("password", "").strip()
     device_id = data.get("device_id", "").strip()
 
-    if not usn or not password:
-        return jsonify({"success": False, "message": "USN and Password are required."}), 400
+    if not identifier or not password:
+        return jsonify({"success": False, "message": "Email (or USN) and Password are required."}), 400
 
     conn = get_db()
     cursor = conn.cursor()
-    cursor.execute("SELECT * FROM students WHERE usn = ?", (usn,))
+    cursor.execute(
+        "SELECT * FROM students WHERE usn = ? OR LOWER(email) = ?",
+        (identifier.upper(), normalize_email(identifier))
+    )
     student = cursor.fetchone()
     conn.close()
 
     if not student:
-        return jsonify({"success": False, "message": f"USN {usn} not found. Please register first."}), 404
+        return jsonify({"success": False, "message": f"No student account found for '{identifier}'. Please register first."}), 404
 
     if student["password_hash"] != hash_password(password):
-        return jsonify({"success": False, "message": "Incorrect password. Please verify credentials."}), 401
+        msg = "Incorrect password. Please verify credentials."
+        if student["auth_provider"] == "google":
+            msg = "This account uses Google Sign-In. Click 'Continue with Google' or verify your password."
+        return jsonify({"success": False, "message": msg}), 401
 
-    # DIRECT TESTING MODE: Device binding mismatch check bypassed for testing
-    bound_id = device_id or student["bound_device_id"]
+    if not TEST_MODE:
+        cookie_dev = read_device_cookie()
+        if not device_id and not cookie_dev:
+            return jsonify({"success": False, "message": "Hardware device fingerprint could not be determined."}), 400
+        if not is_same_bound_device(student["bound_device_id"], device_id):
+            return jsonify({
+                "success": False,
+                "error_code": "device_mismatch",
+                "usn": student["usn"],
+                "email": student["email"],
+                "bound_device_id": student["bound_device_id"],
+                "current_device_id": device_id or cookie_dev,
+                "message": f"Device Mismatch: USN {student['usn']} is hardware-bound to {student['bound_device_id']}, not this device ({device_id or cookie_dev}). Request a Device Re-bind Ticket for Lecturer approval."
+            }), 403
 
-    return jsonify({
+    bound_id = student["bound_device_id"]
+    student_obj = {
+        "usn": student["usn"],
+        "name": student["name"],
+        "email": student["email"],
+        "branch": student["branch"],
+        "semester": student["semester"],
+        "mobile": student["mobile"],
+        "bound_device_id": bound_id,
+        "device_name": student["device_name"],
+        "auth_provider": student["auth_provider"]
+    }
+    resp = jsonify({
         "success": True,
-        "message": "Login successful. Bound hardware device verified.",
-        "student": {
-            "usn": student["usn"],
-            "name": student["name"],
-            "branch": student["branch"],
-            "semester": student["semester"],
-            "mobile": student["mobile"],
-            "bound_device_id": bound_id,
-            "device_name": student["device_name"]
-        }
+        "message": f"Hardware Verified! Signed in on bound device {bound_id}.",
+        "student": student_obj
     })
+    attach_device_cookie(resp, bound_id)
+    return attach_auth_cookie(resp, "student", student["usn"], student["email"] or "")
 
 @app.route("/api/student/profile/<usn>", methods=["GET"])
 def student_profile(usn):
@@ -692,15 +1146,24 @@ def faculty_register():
     name = data.get("name", "").strip()
     mobile = data.get("mobile", "").strip()
     designation = data.get("designation", "Assistant Professor").strip()
+    email = normalize_email(data.get("email", ""))
     department = data.get("department", "Dept of Computer Science & Engineering").strip()
     subject = data.get("subject", "Classroom Session").strip()
     password = data.get("password", "").strip()
 
-    if not name or not mobile or not password:
-        return jsonify({"success": False, "message": "Name, Mobile, and Password are required."}), 400
+    if not name or not email or not mobile or not password:
+        return jsonify({"success": False, "message": "Name, Email (Gmail), Mobile, and Password are required."}), 400
+
+    if not is_valid_email(email):
+        return jsonify({"success": False, "message": "Please enter a valid Email / Gmail address."}), 400
 
     conn = get_db()
     cursor = conn.cursor()
+    cursor.execute("SELECT faculty_id FROM faculty WHERE LOWER(email) = ?", (email,))
+    if cursor.fetchone():
+        conn.close()
+        return jsonify({"success": False, "message": f"Email {email} is already registered to a faculty account."}), 409
+
     cursor.execute("SELECT faculty_id FROM faculty WHERE mobile = ?", (mobile,))
     if cursor.fetchone():
         conn.close()
@@ -713,33 +1176,38 @@ def faculty_register():
     faculty_id = f"VSM-CSE-{initials}{cnt:02d}"
 
     cursor.execute("""
-    INSERT INTO faculty (faculty_id, name, mobile, department, designation, subject, password_hash)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-    """, (faculty_id, name, mobile, department, designation, subject, hash_password(password)))
+    INSERT INTO faculty (faculty_id, name, email, mobile, department, designation, subject, password_hash, auth_provider)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'local')
+    """, (faculty_id, name, email, mobile, department, designation, subject, hash_password(password)))
     conn.commit()
     conn.close()
 
-    return jsonify({
+    fac_obj = {
+        "faculty_id": faculty_id,
+        "name": name,
+        "email": email,
+        "mobile": mobile,
+        "designation": designation,
+        "department": department,
+        "subject": subject,
+        "auth_provider": "local"
+    }
+    resp = jsonify({
         "success": True,
-        "message": f"Faculty {name} registered successfully with ID: {faculty_id}",
-        "faculty": {
-            "faculty_id": faculty_id,
-            "name": name,
-            "mobile": mobile,
-            "designation": designation,
-            "department": department,
-            "subject": subject
-        }
-    }), 201
+        "message": f"Faculty {name} registered with ID: {faculty_id} ({email})",
+        "faculty": fac_obj
+    })
+    resp.status_code = 201
+    return attach_auth_cookie(resp, "faculty", faculty_id, email)
 
 @app.route("/api/faculty/login", methods=["POST"])
 def faculty_login():
     data = request.get_json() or {}
-    identifier = data.get("identifier", "").strip()
+    identifier = (data.get("identifier") or data.get("email") or "").strip()
     password = data.get("password", "").strip()
 
     if not identifier or not password:
-        return jsonify({"success": False, "message": "Faculty ID/Mobile and Password are required."}), 400
+        return jsonify({"success": False, "message": "Email / Lecturer ID / Mobile and Password are required."}), 400
 
     clean_id = identifier.replace(" ", "").replace("-", "")
 
@@ -747,36 +1215,39 @@ def faculty_login():
     cursor = conn.cursor()
     cursor.execute("""
         SELECT * FROM faculty 
-        WHERE faculty_id = ? OR mobile = ? 
+        WHERE LOWER(email) = ?
+           OR faculty_id = ? OR mobile = ? 
            OR REPLACE(faculty_id, '-', '') = ? 
            OR REPLACE(mobile, '-', '') = ?
-    """, (identifier, identifier, clean_id, clean_id))
+    """, (normalize_email(identifier), identifier, identifier, clean_id, clean_id))
     faculty = cursor.fetchone()
     conn.close()
 
     if not faculty:
         return jsonify({"success": False, "message": "Faculty account not found. Please register your faculty profile."}), 404
 
-    # Allow password verification
-    valid_hashes = [
-        faculty["password_hash"],
-        hash_password("facultyPass2026")
-    ]
-    if hash_password(password) not in valid_hashes:
-        return jsonify({"success": False, "message": "Incorrect faculty password. Please verify credentials."}), 401
+    if faculty["password_hash"] != hash_password(password):
+        msg = "Incorrect faculty password. Please verify credentials."
+        if faculty["auth_provider"] == "google":
+            msg = "This faculty account uses Google Sign-In. Click 'Continue with Google' or check your password."
+        return jsonify({"success": False, "message": msg}), 401
 
-    return jsonify({
+    fac_obj = {
+        "faculty_id": faculty["faculty_id"],
+        "name": faculty["name"],
+        "email": faculty["email"],
+        "mobile": faculty["mobile"],
+        "department": faculty["department"],
+        "designation": faculty["designation"],
+        "subject": faculty["subject"],
+        "auth_provider": faculty["auth_provider"]
+    }
+    resp = jsonify({
         "success": True,
         "message": "Faculty authenticated successfully.",
-        "faculty": {
-            "faculty_id": faculty["faculty_id"],
-            "name": faculty["name"],
-            "mobile": faculty["mobile"],
-            "department": faculty["department"],
-            "designation": faculty["designation"],
-            "subject": faculty["subject"]
-        }
+        "faculty": fac_obj
     })
+    return attach_auth_cookie(resp, "faculty", faculty["faculty_id"], faculty["email"] or "")
 
 # session routes
 
@@ -785,6 +1256,12 @@ def session_start():
     data = request.get_json() or {}
     faculty_id = data.get("faculty_id", "").strip()
     faculty_name = data.get("faculty_name", "").strip()
+    if not faculty_id:
+        auth = get_auth_user()
+        if auth and auth["role"] == "faculty":
+            faculty_id = auth["user"]["faculty_id"]
+            if not faculty_name:
+                faculty_name = auth["user"]["name"]
     subject_code = data.get("subject_code", "CLASS-01").strip()
     subject_name = data.get("subject_name", "Classroom Session").strip()
     room_no = data.get("room_no", "Classroom 1").strip()
@@ -956,17 +1433,30 @@ def attendance_mark():
     conn = get_db()
     cursor = conn.cursor()
 
+    auth = get_auth_user()
+    if auth and auth["role"] == "student":
+        if usn and auth["user"]["usn"] != usn:
+            return jsonify({"success": False, "message": f"Signed-in student ({auth['user']['usn']}) cannot mark attendance for {usn}."}), 403
+        usn = auth["user"]["usn"]
+
     cursor.execute("SELECT * FROM students WHERE usn = ?", (usn,))
     student = cursor.fetchone()
     if not student:
-        student_name = data.get("student_name") or f"Student ({usn})"
-        cursor.execute("""
-        INSERT OR IGNORE INTO students (usn, name, mobile, password_hash, bound_device_id)
-        VALUES (?, ?, '', ?, ?)
-        """, (usn, student_name, hash_password("student2026"), device_id or "DEV-UNKNOWN"))
-        conn.commit()
-        cursor.execute("SELECT * FROM students WHERE usn = ?", (usn,))
-        student = cursor.fetchone()
+        if TEST_MODE:
+            student_name = data.get("student_name") or f"Student ({usn})"
+            cursor.execute("""
+            INSERT OR IGNORE INTO students (usn, name, mobile, password_hash, bound_device_id)
+            VALUES (?, ?, '', ?, ?)
+            """, (usn, student_name, hash_password("student2026"), device_id or "DEV-UNKNOWN"))
+            conn.commit()
+            cursor.execute("SELECT * FROM students WHERE usn = ?", (usn,))
+            student = cursor.fetchone()
+        else:
+            conn.close()
+            return jsonify({
+                "success": False,
+                "message": f"USN {usn} is not registered. Please sign up with your Email & bind this device first."
+            }), 403
 
     cursor.execute("SELECT * FROM class_sessions WHERE is_active = 1 ORDER BY created_at DESC LIMIT 1")
     session = cursor.fetchone()
@@ -995,11 +1485,22 @@ def attendance_mark():
             "message": f"Attendance already recorded for {usn} in {subject_code} at {existing['timestamp']}."
         })
 
-    # DIRECT TESTING MODE: Device binding mismatch checks completely bypassed
-    bound_device_id = device_id or student["bound_device_id"] or "DEV-UNBOUND"
-    if device_id and device_id != student["bound_device_id"]:
-        cursor.execute("UPDATE students SET bound_device_id = ? WHERE usn = ?", (bound_device_id, usn))
-        conn.commit()
+    if not TEST_MODE:
+        if not is_same_bound_device(student["bound_device_id"], device_id):
+            conn.close()
+            return jsonify({
+                "success": False,
+                "error_code": "device_mismatch",
+                "bound_device_id": student["bound_device_id"],
+                "current_device_id": device_id or "UNKNOWN",
+                "message": f"Hardware Device Rejection: USN {usn} is bound to {student['bound_device_id']}, not {device_id or 'UNKNOWN'}. Proxy or unbound phone blocked."
+            }), 403
+        bound_device_id = student["bound_device_id"]
+    else:
+        bound_device_id = device_id or student["bound_device_id"] or "DEV-UNBOUND"
+        if device_id and device_id != student["bound_device_id"]:
+            cursor.execute("UPDATE students SET bound_device_id = ? WHERE usn = ?", (bound_device_id, usn))
+            conn.commit()
 
     if token_candidate:
         token_candidate = token_candidate.lstrip("#").strip()
@@ -1467,34 +1968,106 @@ def setup_timetable():
 @app.route("/api/student/rebind-ticket", methods=["POST"])
 def student_rebind_ticket():
     data = request.get_json() or {}
-    usn = data.get("usn", "").strip().upper()
-    reason = data.get("reason", "Changed to new smartphone").strip()
-    new_device_id = data.get("new_device_id", f"DEV-{random.randint(1000, 9999)}").strip()
+    identifier = (data.get("identifier") or data.get("usn") or data.get("email") or "").strip()
+    password = data.get("password", "").strip()
+    reason = data.get("reason", "Switched to new smartphone").strip() or "Switched to new smartphone"
+    new_device_id = data.get("new_device_id", "").strip()
 
-    if not usn:
-        return jsonify({"success": False, "message": "USN is required."}), 400
+    if not identifier or not new_device_id:
+        return jsonify({"success": False, "message": "USN/Email and new device fingerprint are required."}), 400
 
     conn = get_db()
     cursor = conn.cursor()
-    cursor.execute("SELECT name, bound_device_id FROM students WHERE usn = ?", (usn,))
+    cursor.execute(
+        "SELECT usn, name, email, password_hash, bound_device_id FROM students WHERE usn = ? OR LOWER(email) = ?",
+        (identifier.upper(), normalize_email(identifier))
+    )
     stu = cursor.fetchone()
     if not stu:
         conn.close()
-        return jsonify({"success": False, "message": "Student not found on college records."}), 404
+        return jsonify({"success": False, "message": "Student account not found."}), 404
+
+    auth = get_auth_user()
+    same_logged_student = bool(auth and auth["role"] == "student" and auth["user"]["usn"] == stu["usn"])
+    if not same_logged_student:
+        if not password or stu["password_hash"] != hash_password(password):
+            conn.close()
+            return jsonify({"success": False, "message": "Valid student password is required to submit a Device Re-bind Ticket."}), 401
+
+    if not TEST_MODE:
+        cursor.execute("SELECT usn FROM students WHERE bound_device_id = ? AND usn != ?", (new_device_id, stu["usn"]))
+        other = cursor.fetchone()
+        if other:
+            conn.close()
+            return jsonify({"success": False, "message": f"Device {new_device_id} is already bound to USN {other['usn']}."}), 409
 
     cursor.execute("""
     INSERT INTO device_rebinding_tickets (usn, student_name, old_device_id, new_device_id, reason, status)
     VALUES (?, ?, ?, ?, ?, 'PENDING_HOD_APPROVAL')
-    """, (usn, stu["name"], stu["bound_device_id"], new_device_id, reason))
+    """, (stu["usn"], stu["name"], stu["bound_device_id"], new_device_id, reason))
     ticket_id = cursor.lastrowid
     conn.commit()
     conn.close()
 
     return jsonify({
         "success": True,
+        "raw_ticket_id": ticket_id,
         "ticket_id": f"TKT-VSM-{ticket_id:04d}",
-        "message": f"Hardware re-binding ticket #TKT-VSM-{ticket_id:04d} created successfully. Logged for HOD approval."
-    })
+        "message": f"Device Re-binding Ticket #TKT-VSM-{ticket_id:04d} sent for Lecturer approval."
+    }), 201
+
+@app.route("/api/faculty/rebind-tickets", methods=["GET"])
+def faculty_list_rebind_tickets():
+    auth = get_auth_user()
+    if not auth or auth["role"] != "faculty":
+        return jsonify({"success": False, "message": "Faculty authentication required."}), 401
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT t.ticket_id, t.usn, t.student_name, s.email, t.old_device_id, t.new_device_id, t.reason, t.status, t.created_at
+        FROM device_rebinding_tickets t
+        LEFT JOIN students s ON t.usn = s.usn
+        ORDER BY CASE WHEN t.status = 'PENDING_HOD_APPROVAL' THEN 0 ELSE 1 END, t.ticket_id DESC
+    """)
+    tickets = [dict(r) for r in cursor.fetchall()]
+    conn.close()
+    return jsonify({"success": True, "tickets": tickets})
+
+@app.route("/api/faculty/rebind-tickets/<int:ticket_id>/decide", methods=["POST"])
+def faculty_decide_rebind_ticket(ticket_id):
+    auth = get_auth_user()
+    if not auth or auth["role"] != "faculty":
+        return jsonify({"success": False, "message": "Faculty authentication required."}), 401
+    data = request.get_json() or {}
+    decision = (data.get("decision") or "").strip().lower()
+    if decision not in {"approve", "reject"}:
+        return jsonify({"success": False, "message": "Decision must be 'approve' or 'reject'."}), 400
+
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM device_rebinding_tickets WHERE ticket_id = ?", (ticket_id,))
+    ticket = cursor.fetchone()
+    if not ticket:
+        conn.close()
+        return jsonify({"success": False, "message": "Re-binding ticket not found."}), 404
+
+    if decision == "approve":
+        if not TEST_MODE:
+            cursor.execute("SELECT usn FROM students WHERE bound_device_id = ? AND usn != ?", (ticket["new_device_id"], ticket["usn"]))
+            conflict = cursor.fetchone()
+            if conflict:
+                conn.close()
+                return jsonify({"success": False, "message": f"Cannot approve: {ticket['new_device_id']} is already bound to {conflict['usn']}."}), 409
+        cursor.execute("UPDATE students SET bound_device_id = ? WHERE usn = ?", (ticket["new_device_id"], ticket["usn"]))
+        cursor.execute("UPDATE device_rebinding_tickets SET status = 'APPROVED' WHERE ticket_id = ?", (ticket_id,))
+        msg = f"Approved! USN {ticket['usn']} rebound to {ticket['new_device_id']}."
+    else:
+        cursor.execute("UPDATE device_rebinding_tickets SET status = 'REJECTED' WHERE ticket_id = ?", (ticket_id,))
+        msg = f"Rejected re-binding ticket #TKT-VSM-{ticket_id:04d}."
+
+    conn.commit()
+    conn.close()
+    return jsonify({"success": True, "status": "APPROVED" if decision == "approve" else "REJECTED", "message": msg})
 
 @app.route("/api/session/simulate-checkin", methods=["POST"])
 def simulate_checkin():

@@ -21,6 +21,7 @@
     rel="stylesheet" />
   
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script src="/device_bind.js"></script>
 <script>
 
 function showToast(message, type = 'info', title = '') {
@@ -176,17 +177,6 @@ function showToast(message, type = 'info', title = '') {
   
     
 
-    // get device id
-    window.addEventListener('DOMContentLoaded', () => {
-      let devId = localStorage.getItem('sonic_device_id');
-      if (!devId) {
-        devId = 'DEV-' + Math.random().toString(36).substring(2, 6).toUpperCase();
-        localStorage.setItem('sonic_device_id', devId);
-      }
-      const devEl = document.getElementById('detected-device-id');
-      if (devEl) devEl.textContent = '#' + devId;
-    });
-    
   </script>
   <style>
     .material-symbols-outlined {
@@ -272,7 +262,7 @@ function showToast(message, type = 'info', title = '') {
         </div>
         <div class="flex items-center gap-1 text-tertiary">
           <span class="material-symbols-outlined text-[16px]">graphic_eq</span>
-          <span class="text-label-sm font-label-sm tracking-widest font-bold">19.25 kHz Channel Ready</span>
+          <span class="text-label-sm font-label-sm tracking-widest font-bold">17.5–19.3 kHz Channel Ready</span>
         </div>
       </div>
     </section>
@@ -332,10 +322,10 @@ function showToast(message, type = 'info', title = '') {
       <div id="view-login" class="space-y-4 hidden">
         <div>
           <h1 class="text-headline-md font-headline-md text-on-surface tracking-tight leading-snug">
-            Student Login
+            Student Sign In
           </h1>
           <p class="mt-1 text-body-sm font-body-sm text-on-surface-variant leading-relaxed">
-            Enter your University USN & Password to enter the attendance room.
+            Sign in with your bound Gmail / Email (or USN) &amp; Password on your registered phone.
           </p>
         </div>
 
@@ -343,20 +333,20 @@ function showToast(message, type = 'info', title = '') {
           
           <div class="space-y-1.5">
             <div class="flex items-center justify-between">
-              <label class="block text-label-md font-label-md text-on-surface" for="loginUsn">
-                University Seat Number (USN)
+              <label class="block text-label-md font-label-md text-on-surface" for="loginIdentifier">
+                Student Email (Gmail) or USN
               </label>
               <span class="text-label-sm font-label-sm px-1.5 py-0.5 rounded bg-surface-container-high text-tertiary font-mono">
-                VTU Register
+                1 Email = 1 USN
               </span>
             </div>
             <div class="relative flex items-center">
               <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-on-surface-variant">
-                <span class="material-symbols-outlined text-[20px]">badge</span>
+                <span class="material-symbols-outlined text-[20px]">mail</span>
               </div>
               <input
-                class="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-surface-container-highest/40 border border-outline-variant/40 text-on-surface placeholder:text-on-surface-variant/50 text-body-sm font-body-sm uppercase font-mono tracking-wider focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary/40 transition-all shadow-inner"
-                id="loginUsn" name="usn" placeholder="e.g., 2VS24CS050" required="" type="text"  />
+                class="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-surface-container-highest/40 border border-outline-variant/40 text-on-surface placeholder:text-on-surface-variant/50 text-body-sm font-body-sm font-mono focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary/40 transition-all shadow-inner"
+                id="loginIdentifier" name="identifier" placeholder="student@gmail.com or 2VS24CS050" required="" type="text" />
             </div>
           </div>
 
@@ -370,21 +360,19 @@ function showToast(message, type = 'info', title = '') {
               </div>
               <input
                 class="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-surface-container-highest/40 border border-outline-variant/40 text-on-surface placeholder:text-on-surface-variant/50 text-body-sm font-body-sm tracking-widest focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary/40 transition-all shadow-inner"
-                id="loginPassword" name="password" placeholder="••••••••" required="" type="password"  />
+                id="loginPassword" name="password" placeholder="••••••••" required="" type="password" />
             </div>
           </div>
 
           <div class="p-2.5 rounded-xl bg-secondary-container/15 border border-secondary/30 flex items-center justify-between text-xs text-secondary">
             <div class="flex items-center gap-2">
               <span class="material-symbols-outlined text-[18px]">phonelink_lock</span>
-              <span id="detected-device-label">Auto-detected Hardware Signature</span>
+              <span id="detected-device-label">Hardware Device ID</span>
             </div>
-            <span id="detected-device-id" class="font-mono text-[11px] text-tertiary">READY</span>
+            <span id="detected-device-id" class="font-mono text-[11px] text-tertiary">Detecting...</span>
           </div>
 
-          
-
-          <div class="pt-2">
+          <div class="pt-1">
             <button
               class="w-full relative group overflow-hidden py-3.5 px-4 rounded-xl bg-gradient-to-r from-secondary-container via-secondary to-tertiary text-on-secondary font-headline-sm text-headline-sm flex items-center justify-center gap-2 shadow-[0_8px_24px_rgba(78,222,163,0.35)] active:scale-98 transition-all hover:brightness-105"
               type="submit">
@@ -394,13 +382,61 @@ function showToast(message, type = 'info', title = '') {
             </button>
           </div>
 
-          <p class="text-center text-body-sm text-on-surface-variant pt-2">
+          <div id="google-login-section" class="hidden pt-1 space-y-2">
+            <div class="flex items-center gap-2 text-[11px] text-on-surface-variant uppercase tracking-wider">
+              <div class="h-px flex-1 bg-outline-variant/30"></div>
+              <span>Or Sign In With Gmail</span>
+              <div class="h-px flex-1 bg-outline-variant/30"></div>
+            </div>
+            <div id="google-student-login-btn" class="flex justify-center"></div>
+          </div>
+          <p id="google-login-hint" class="hidden text-[11px] text-center text-on-surface-variant/70"></p>
+
+          <div id="rebind-ticket-panel" class="hidden p-3.5 rounded-xl bg-error/10 border border-error/40 space-y-2.5 text-xs">
+            <div class="flex items-center gap-2 text-error font-bold">
+              <span class="material-symbols-outlined text-[18px]">devices_other</span>
+              <span>New Phone Detected — Hardware Binding Locked</span>
+            </div>
+            <p id="rebind-mismatch-detail" class="text-[11px] text-on-surface-variant leading-relaxed"></p>
+            <input id="rebindReason" type="text" value="Switched to a new personal smartphone"
+              class="w-full px-3 py-2 rounded-lg bg-surface-container-highest/50 border border-outline-variant/40 text-on-surface text-xs"
+              placeholder="Reason for changing phone" />
+            <button id="btn-request-rebind" type="button"
+              class="w-full py-2 px-3 rounded-lg bg-error/20 hover:bg-error/30 border border-error/50 text-error font-bold flex items-center justify-center gap-1.5 transition-all">
+              <span class="material-symbols-outlined text-[16px]">send</span>
+              <span>Submit Device Re-bind Ticket to Lecturer</span>
+            </button>
+          </div>
+
+          <p class="text-center text-body-sm text-on-surface-variant pt-1">
             First time on this device? 
             <button type="button" onclick="switchToRegister()" class="text-secondary hover:underline font-bold">
-              Register &amp; Bind Device
+              Register &amp; Bind Email + Device
             </button>
           </p>
         </form>
+      </div>
+
+      <div id="google-profile-complete" class="hidden space-y-3 p-4 rounded-xl bg-surface-container-highest/40 border border-secondary/40">
+        <div class="flex items-center gap-2 text-secondary font-bold text-sm">
+          <span class="material-symbols-outlined text-[18px]">verified_user</span>
+          <span>Finish Binding Google Account</span>
+        </div>
+        <p id="google-complete-email" class="text-xs font-mono text-tertiary"></p>
+        <input id="gCompleteUsn" type="text" placeholder="Enter University USN (e.g., 2VS24CS050)"
+          class="w-full px-3 py-2 rounded-lg bg-surface-container-highest/50 border border-outline-variant/40 text-on-surface text-xs uppercase font-mono" />
+        <input id="gCompleteMobile" type="tel" maxlength="10" placeholder="10-digit Registered Mobile"
+          class="w-full px-3 py-2 rounded-lg bg-surface-container-highest/50 border border-outline-variant/40 text-on-surface text-xs" />
+        <select id="gCompleteBatch"
+          class="w-full px-3 py-2 rounded-lg bg-surface-container-highest/50 border border-outline-variant/40 text-on-surface text-xs">
+          <option class="bg-surface-container" value="5th Sem|Computer Science & Engineering">5th Sem - Computer Science & Engg</option>
+          <option class="bg-surface-container" value="7th Sem|Computer Science & Engineering">7th Sem - Computer Science & Engg</option>
+        </select>
+        <button id="btn-google-complete" type="button"
+          class="w-full py-2.5 px-4 rounded-xl bg-secondary text-on-secondary font-bold text-xs flex items-center justify-center gap-1.5">
+          <span class="material-symbols-outlined text-[18px]">phonelink_lock</span>
+          <span>Bind Google Email, USN &amp; This Device</span>
+        </button>
       </div>
 
       <div id="view-register" class="space-y-4">
@@ -439,7 +475,21 @@ function showToast(message, type = 'info', title = '') {
               </div>
               <input
                 class="w-full pl-10 pr-3.5 py-2 rounded-xl bg-surface-container-highest/40 border border-outline-variant/40 text-on-surface placeholder:text-on-surface-variant/50 text-body-sm font-body-sm uppercase font-mono tracking-wider focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary/40 transition-all shadow-inner"
-                id="regUsn" placeholder="e.g., 2VS24CS050" required="" type="text"  />
+                id="regUsn" placeholder="e.g., 2VS24CS050" required="" type="text" />
+            </div>
+          </div>
+
+          <div class="space-y-1">
+            <label class="block text-label-md font-label-md text-on-surface" for="regEmail">
+              Student Email / Gmail ID (Bound Permanently)
+            </label>
+            <div class="relative flex items-center">
+              <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-on-surface-variant">
+                <span class="material-symbols-outlined text-[18px]">mail</span>
+              </div>
+              <input
+                class="w-full pl-10 pr-3.5 py-2 rounded-xl bg-surface-container-highest/40 border border-outline-variant/40 text-on-surface placeholder:text-on-surface-variant/50 text-body-sm font-body-sm focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary/40 transition-all shadow-inner"
+                id="regEmail" placeholder="e.g., student.name@gmail.com" required="" type="email" />
             </div>
           </div>
 
@@ -530,11 +580,11 @@ function showToast(message, type = 'info', title = '') {
         </span>
       </div>
       
-      <button onclick="window.location.href="/faculty/login";"
+      <button onclick="window.location.href='/faculty/login';"
         class="mt-3 w-full py-3 px-4 rounded-xl bg-surface-container-high/60 hover:bg-surface-container-high border border-outline-variant/40 flex items-center justify-center gap-2.5 text-on-surface text-label-lg font-label-lg active:scale-98 transition-all shadow-sm"
         type="button">
         <span class="material-symbols-outlined text-[20px] text-tertiary">co_present</span>
-        <span>Are you a Lecturer? Sign in with Faculty ID</span>
+        <span>Are you a Lecturer? Sign in with Email / Faculty ID</span>
       </button>
     </section>
     
@@ -542,7 +592,7 @@ function showToast(message, type = 'info', title = '') {
       class="mt-auto pt-4 text-center space-y-1 text-label-sm font-label-sm text-on-surface-variant/70 border-t border-outline-variant/15">
       <p class="flex items-center justify-center gap-1.5 font-mono">
         <span class="material-symbols-outlined text-[14px] text-secondary">graphic_eq</span>
-        <span>SonicAttend v2.4 • VTU Regulated • Ultrasonic FSK Protocol (18-20 kHz)</span>
+        <span>SonicAttend v2.4 • VTU Regulated • Ultrasonic FSK Protocol (17.5–19.3 kHz)</span>
       </p>
       <p class="text-[10px] text-on-surface-variant/50">
         VSM's S.R. Kittoor Institute of Technology, Nipani • Department of Computer Science & Engineering
@@ -584,35 +634,130 @@ function showToast(message, type = 'info', title = '') {
       btnRegister.addEventListener('click', switchToRegister);
     }
 
+    let pendingGoogleCredential = null;
+    let lastLoginAttempt = { identifier: '', password: '' };
+
+    function saveStudentSession(student) {
+      localStorage.setItem('current_student', JSON.stringify(student));
+      if (student && student.bound_device_id) {
+        localStorage.setItem('sonic_device_id', student.bound_device_id);
+      }
+    }
+
+    async function submitGoogleCredential(credential, extra = {}) {
+      const device_id = await SonicDevice.getDeviceId();
+      const device_name = SonicDevice.getDeviceLabel();
+      try {
+        const res = await fetch('/api/auth/google', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ credential, role: 'student', device_id, device_name, ...extra })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          saveStudentSession(data.student);
+          showToast(data.message || 'Signed in with Google!', 'success', 'Google Verified');
+          setTimeout(() => { window.location.href = "/attendance"; }, 600);
+        } else if (res.status === 202 && data.needs_profile) {
+          pendingGoogleCredential = credential;
+          const card = document.getElementById('google-profile-complete');
+          const emailEl = document.getElementById('google-complete-email');
+          if (emailEl && data.google_profile) {
+            emailEl.textContent = `Google Email: ${data.google_profile.email} (${data.google_profile.name})`;
+          }
+          if (card) card.classList.remove('hidden');
+          showToast(data.message, 'info', 'One-Time Setup');
+        } else if (data.error_code === 'device_mismatch') {
+          showMismatchPanel(data, '');
+          showToast(data.message, 'error', 'Device Locked');
+        } else {
+          showToast(data.message || 'Google Sign-In failed.', 'error', 'Google Auth');
+        }
+      } catch (err) {
+        showToast('Network error during Google verification.', 'error', 'Network Error');
+      }
+    }
+
+    function showMismatchPanel(data, typedPassword) {
+      const panel = document.getElementById('rebind-ticket-panel');
+      const detail = document.getElementById('rebind-mismatch-detail');
+      if (detail) {
+        detail.textContent = `Account ${data.usn} (${data.email || ''}) is locked to ${data.bound_device_id}. Current phone fingerprint: ${data.current_device_id}.`;
+      }
+      if (data.usn) lastLoginAttempt.identifier = data.usn;
+      if (typedPassword) lastLoginAttempt.password = typedPassword;
+      if (panel) panel.classList.remove('hidden');
+    }
+
     // student login
     const formLogin = document.getElementById('form-login');
     if (formLogin) {
       formLogin.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const usn = document.getElementById('loginUsn').value.trim().toUpperCase();
+        const identifier = document.getElementById('loginIdentifier').value.trim();
         const password = document.getElementById('loginPassword').value.trim();
-        const currentDev = localStorage.getItem('sonic_device_id') || '';
+        const currentDev = await SonicDevice.getDeviceId();
+        lastLoginAttempt = { identifier, password };
 
         try {
           const res = await fetch('/api/student/login', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ usn, password, device_id: currentDev })
+            body: JSON.stringify({ identifier, password, device_id: currentDev })
           });
           const data = await res.json();
           if (res.ok && data.success) {
-            localStorage.setItem('current_student', JSON.stringify(data.student));
-            localStorage.setItem('sonic_device_id', data.student.bound_device_id);
+            saveStudentSession(data.student);
             window.location.href = "/attendance";
+          } else if (data.error_code === 'device_mismatch') {
+            showMismatchPanel(data, password);
+            showToast(data.message || 'Hardware device mismatch.', 'error', 'Device Locked');
           } else {
-            showToast(data.message || 'Invalid USN or password. Please verify your credentials.', 'error', 'Authentication Failed');
+            showToast(data.message || 'Invalid credentials.', 'error', 'Authentication Failed');
           }
         } catch (err) {
-          localStorage.setItem('current_student', JSON.stringify({
-            usn: usn, name: 'Pankaj M Babaleshwar', branch: 'Computer Science & Engineering', semester: '5th Sem', bound_device_id: currentDev
-          }));
-          window.location.href = "/attendance";
+          showToast('Cannot reach SonicAttend server. Verify Wi-Fi connection and retry.', 'error', 'Network Error');
         }
+      });
+    }
+
+    const btnRebind = document.getElementById('btn-request-rebind');
+    if (btnRebind) {
+      btnRebind.addEventListener('click', async () => {
+        const identifier = document.getElementById('loginIdentifier')?.value.trim() || lastLoginAttempt.identifier;
+        const password = document.getElementById('loginPassword')?.value.trim() || lastLoginAttempt.password;
+        const reason = document.getElementById('rebindReason')?.value.trim() || 'Switched to new smartphone';
+        const new_device_id = await SonicDevice.getDeviceId();
+        try {
+          const res = await fetch('/api/student/rebind-ticket', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ identifier, password, reason, new_device_id })
+          });
+          const data = await res.json();
+          if (res.ok && data.success) {
+            showToast(data.message, 'success', 'Ticket Sent');
+            btnRebind.disabled = true;
+            btnRebind.textContent = `Submitted (${data.ticket_id}) — Wait for Lecturer Approval`;
+          } else {
+            showToast(data.message || 'Could not create re-binding ticket.', 'error', 'Ticket Failed');
+          }
+        } catch (err) {
+          showToast('Network error submitting ticket.', 'error', 'Network Error');
+        }
+      });
+    }
+
+    const btnGoogleComplete = document.getElementById('btn-google-complete');
+    if (btnGoogleComplete) {
+      btnGoogleComplete.addEventListener('click', async () => {
+        if (!pendingGoogleCredential) return;
+        const usn = document.getElementById('gCompleteUsn').value.trim().toUpperCase();
+        const mobile = document.getElementById('gCompleteMobile').value.trim();
+        const batchVal = (document.getElementById('gCompleteBatch').value || '').split('|');
+        const semester = batchVal[0] || '5th Sem';
+        const branch = batchVal[1] || 'Computer Science & Engineering';
+        await submitGoogleCredential(pendingGoogleCredential, { usn, mobile, semester, branch });
       });
     }
 
@@ -623,28 +768,30 @@ function showToast(message, type = 'info', title = '') {
         e.preventDefault();
         const name = document.getElementById('regFullName').value.trim();
         const usn = document.getElementById('regUsn').value.trim().toUpperCase();
+        const email = document.getElementById('regEmail').value.trim().toLowerCase();
         const mobile = document.getElementById('regMobile').value.trim();
         const password = document.getElementById('regPassword').value.trim();
-        const currentDev = 'DEV-' + Math.random().toString(36).substring(2, 6).toUpperCase();
-        localStorage.setItem('sonic_device_id', currentDev);
+        const batchVal = (document.getElementById('regBatch')?.value || '5th Sem - Computer Science & Engineering').split(' - ');
+        const currentDev = await SonicDevice.getDeviceId();
+        const deviceName = SonicDevice.getDeviceLabel();
 
         try {
           const res = await fetch('/api/student/register', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              name, usn, mobile, password,
+              name, usn, email, mobile, password,
               device_id: currentDev,
-              device_name: 'Personal Smartphone',
-              branch: 'Computer Science & Engineering',
-              semester: '5th Sem'
+              device_name: deviceName,
+              branch: batchVal[1] || 'Computer Science & Engineering',
+              semester: batchVal[0] || '5th Sem'
             })
           });
           const data = await res.json();
           if (res.ok && data.success) {
-            localStorage.setItem('current_student', JSON.stringify(data.student));
-            showToast(`Registration Successful! Account bound to ${name} (${usn}). Redirecting to attendance...`, 'success', 'VTU Portal');
-            setTimeout(() => { window.location.href = "/attendance"; }, 1000);
+            saveStudentSession(data.student);
+            showToast(`Bound ${email} & ${usn} to ${currentDev}. Entering attendance...`, 'success', 'Device Bound');
+            setTimeout(() => { window.location.href = "/attendance"; }, 900);
           } else {
             showToast(data.message || 'Registration failed. Please check the entered details.', 'error', 'Registration Failed');
           }
@@ -653,18 +800,41 @@ function showToast(message, type = 'info', title = '') {
         }
       });
     }
-  
-    
 
-    // get device id
-    window.addEventListener('DOMContentLoaded', () => {
-      let devId = localStorage.getItem('sonic_device_id');
-      if (!devId) {
-        devId = 'DEV-' + Math.random().toString(36).substring(2, 6).toUpperCase();
-        localStorage.setItem('sonic_device_id', devId);
-      }
+    // Initialize deterministic device fingerprint + Google Sign-In
+    window.addEventListener('DOMContentLoaded', async () => {
+      try {
+        const res = await fetch('/api/auth/me');
+        if (res.ok) {
+          const me = await res.json();
+          if (me.authenticated && me.role === 'student') {
+            saveStudentSession(me.user);
+            window.location.href = "/attendance";
+            return;
+          }
+        }
+      } catch (e) {}
+
+      const devId = await SonicDevice.getDeviceId();
       const devEl = document.getElementById('detected-device-id');
       if (devEl) devEl.textContent = '#' + devId;
+
+      SonicDevice.initGoogleButton(
+        'google-student-login-btn',
+        (credential) => submitGoogleCredential(credential),
+        (reason) => {
+          const hint = document.getElementById('google-login-hint');
+          if (hint && reason) {
+            hint.textContent = reason;
+            hint.classList.remove('hidden');
+          }
+        }
+      ).then(() => {
+        const gBtn = document.getElementById('google-student-login-btn');
+        if (gBtn && gBtn.children.length > 0) {
+          document.getElementById('google-login-section')?.classList.remove('hidden');
+        }
+      });
     });
     
   </script>
