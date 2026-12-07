@@ -710,8 +710,8 @@ function showToast(message, type = 'info', title = '') {
           const data = await res.json();
           if (res.ok && data.success) {
             saveStudentSession(data.student);
-            showToast(`Bound ${email} & ${usn} to ${currentDev}. Entering attendance...`, 'success', 'Device Bound');
-            setTimeout(() => { window.location.href = "/attendance"; }, 900);
+            showToast(data.email_queued ? `Account created! Confirmation email sent to ${email}.` : (data.message || `Account bound to ${email}.`), 'success', 'Registered');
+            setTimeout(() => { window.location.href = "/attendance"; }, 1100);
           } else {
             showToast(data.message || 'Registration failed. Please check the entered details.', 'error', 'Registration Failed');
           }

@@ -2,15 +2,20 @@ import os
 import sqlite3
 import hashlib
 import hmac
+import html
 import base64
 import json
 import time
 import io
 import csv
 import random
+import smtplib
+import ssl
+import threading
 import urllib.request
 import urllib.parse
 import urllib.error
+from email.message import EmailMessage
 from datetime import datetime
 from flask import Flask, request, jsonify, send_from_directory, Response, redirect, send_file
 import xlsxwriter
@@ -26,9 +31,128 @@ AUTH_SECRET = os.environ.get("SONIC_AUTH_SECRET", "SonicAttend-Auth-Secret-2026-
 AUTH_COOKIE_NAME = "sonic_auth"
 DEVICE_COOKIE_NAME = "sonic_dev"
 
+SMTP_HOST = os.environ.get("SMTP_HOST", "smtp.gmail.com").strip()
+SMTP_PORT = int(os.environ.get("SMTP_PORT", "587").strip() or "587")
+SMTP_EMAIL = os.environ.get("SMTP_EMAIL", "").strip()
+SMTP_PASSWORD = (os.environ.get("SMTP_APP_PASSWORD") or os.environ.get("SMTP_PASSWORD") or "").strip()
+SMTP_FROM_NAME = os.environ.get("SMTP_FROM_NAME", "SonicAttend").strip()
+RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "").strip()
+RESEND_FROM = os.environ.get("RESEND_FROM", "").strip() or (
+    f"{SMTP_FROM_NAME} <{SMTP_EMAIL}>" if SMTP_EMAIL else "SonicAttend <onboarding@resend.dev>"
+)
+
 PUBLIC_FILES = {"logo.png", "sonic_codec.js", "device_bind.js", "favicon.ico"}
 
 app = Flask(__name__, static_folder=None)
+
+def is_email_delivery_configured() -> bool:
+    return bool(RESEND_API_KEY or (SMTP_EMAIL and SMTP_PASSWORD))
+
+def _send_email_sync(to_email: str, subject: str, text_body: str, html_body: str) -> bool:
+    try:
+        if RESEND_API_KEY:
+            payload = json.dumps({
+                "from": RESEND_FROM,
+                "to": [to_email],
+                "subject": subject,
+                "text": text_body,
+                "html": html_body
+            }).encode("utf-8")
+            req = urllib.request.Request(
+                "https://api.resend.com/emails",
+                data=payload,
+                headers={
+                    "Authorization": f"Bearer {RESEND_API_KEY}",
+                    "Content-Type": "application/json"
+                },
+                method="POST"
+            )
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                print(f"[MAIL RESEND] Sent registration email to {to_email} (HTTP {resp.status})")
+            return True
+
+        if SMTP_EMAIL and SMTP_PASSWORD:
+            msg = EmailMessage()
+            msg["Subject"] = subject
+            msg["From"] = f"{SMTP_FROM_NAME} <{SMTP_EMAIL}>"
+            msg["To"] = to_email
+            msg.set_content(text_body)
+            msg.add_alternative(html_body, subtype="html")
+
+            ctx = ssl.create_default_context()
+            if SMTP_PORT == 465:
+                with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=12, context=ctx) as server:
+                    server.login(SMTP_EMAIL, SMTP_PASSWORD)
+                    server.send_message(msg)
+            else:
+                with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=12) as server:
+                    server.ehlo()
+                    server.starttls(context=ctx)
+                    server.ehlo()
+                    server.login(SMTP_EMAIL, SMTP_PASSWORD)
+                    server.send_message(msg)
+            print(f"[MAIL SMTP] Sent registration email to {to_email}")
+            return True
+    except Exception as exc:
+        print(f"[MAIL ERROR] Failed sending registration email to {to_email}: {exc}")
+    return False
+
+def send_registration_email_async(role: str, recipient_email: str, details: dict) -> dict:
+    email_addr = normalize_email(recipient_email)
+    if not email_addr:
+        return {"queued": False, "status": "no_email"}
+    if not is_email_delivery_configured():
+        print(f"[MAIL SKIPPED] Set SMTP_EMAIL + SMTP_APP_PASSWORD (or RESEND_API_KEY) to send mail to {email_addr}")
+        return {"queued": False, "status": "not_configured"}
+
+    now_str = datetime.now().strftime("%d %b %Y, %I:%M %p")
+    name = str(details.get("name", "User")).strip()
+    role_title = "Faculty Account" if role == "faculty" else "Student Account"
+    id_label = "Faculty ID" if role == "faculty" else "University USN"
+    id_val = str(details.get("faculty_id" if role == "faculty" else "usn", "")).strip()
+    meta_label = "Subject / Dept" if role == "faculty" else "Class / Branch"
+    meta_val = (
+        f"{details.get('subject', '')} • {details.get('department', '')}"
+        if role == "faculty"
+        else f"{details.get('semester', '')} • {details.get('branch', '')}"
+    ).strip(" •")
+
+    subject = f"SonicAttend Registration Confirmed ({id_val})"
+    text_body = (
+        f"Hello {name},\n\n"
+        f"Your {role_title} has been successfully registered on SonicAttend.\n\n"
+        f"{id_label}: {id_val}\n"
+        f"Bound Email: {email_addr}\n"
+        f"{meta_label}: {meta_val}\n"
+        f"Registered At: {now_str}\n\n"
+        f"You can now sign in with this email address to access SonicAttend.\n"
+        f"— SonicAttend • VSMSRKITE Nipani\n"
+    )
+    html_body = f"""
+    <div style="font-family:Arial,sans-serif;max-width:540px;margin:0 auto;padding:24px;background:#0b1326;color:#dae2fd;border-radius:14px;border:1px solid #2d3449;">
+      <h2 style="margin:0 0 8px;color:#4edea3;">SonicAttend Registration Confirmed</h2>
+      <p style="margin:0 0 16px;font-size:14px;color:#c8c5d0;">
+        Hello <strong>{html.escape(name)}</strong>, your {html.escape(role_title)} is now active and bound to this email address.
+      </p>
+      <table style="width:100%;border-collapse:collapse;background:#131b2e;border-radius:10px;overflow:hidden;font-size:13px;">
+        <tr><td style="padding:10px 14px;color:#928f9a;border-bottom:1px solid #222a3d;">{html.escape(id_label)}</td><td style="padding:10px 14px;font-weight:bold;color:#dae2fd;border-bottom:1px solid #222a3d;">{html.escape(id_val)}</td></tr>
+        <tr><td style="padding:10px 14px;color:#928f9a;border-bottom:1px solid #222a3d;">Bound Email</td><td style="padding:10px 14px;color:#4cd7f6;border-bottom:1px solid #222a3d;">{html.escape(email_addr)}</td></tr>
+        <tr><td style="padding:10px 14px;color:#928f9a;border-bottom:1px solid #222a3d;">{html.escape(meta_label)}</td><td style="padding:10px 14px;color:#dae2fd;border-bottom:1px solid #222a3d;">{html.escape(meta_val)}</td></tr>
+        <tr><td style="padding:10px 14px;color:#928f9a;">Registered At</td><td style="padding:10px 14px;color:#dae2fd;">{html.escape(now_str)}</td></tr>
+      </table>
+      <p style="margin:18px 0 0;font-size:12px;color:#928f9a;">
+        If you did not create this account, please notify your department coordinator immediately.<br/>
+        VSMSRKITE Nipani • Dept of Computer Science &amp; Engineering
+      </p>
+    </div>
+    """
+
+    threading.Thread(
+        target=_send_email_sync,
+        args=(email_addr, subject, text_body, html_body),
+        daemon=True
+    ).start()
+    return {"queued": True, "status": "queued"}
 
 def normalize_email(email: str) -> str:
     return (email or "").strip().lower()
@@ -592,7 +716,15 @@ def auth_google():
             "subject": subject,
             "auth_provider": "google"
         }
-        resp = jsonify({"success": True, "role": "faculty", "faculty": fac_obj, "message": f"Faculty {name} bound to Google ({email})."})
+        mail_info = send_registration_email_async("faculty", email, fac_obj)
+        resp = jsonify({
+            "success": True,
+            "role": "faculty",
+            "faculty": fac_obj,
+            "email_queued": mail_info["queued"],
+            "email_status": mail_info["status"],
+            "message": f"Faculty {name} bound to Google ({email})."
+        })
         resp.status_code = 201
         return attach_auth_cookie(resp, "faculty", faculty_id, email)
 
@@ -689,7 +821,15 @@ def auth_google():
         "device_name": device_name,
         "auth_provider": "google"
     }
-    resp = jsonify({"success": True, "role": "student", "student": stu_obj, "message": f"Google account ({email}) bound to USN {usn} & device {device_id}."})
+    mail_info = send_registration_email_async("student", email, stu_obj)
+    resp = jsonify({
+        "success": True,
+        "role": "student",
+        "student": stu_obj,
+        "email_queued": mail_info["queued"],
+        "email_status": mail_info["status"],
+        "message": f"Google account ({email}) bound to USN {usn} & device {device_id}."
+    })
     resp.status_code = 201
     attach_device_cookie(resp, device_id)
     return attach_auth_cookie(resp, "student", usn, email)
@@ -756,9 +896,12 @@ def student_register():
         "device_name": device_name,
         "auth_provider": "local"
     }
+    mail_info = send_registration_email_async("student", email, student_obj)
     resp = jsonify({
         "success": True,
-        "message": f"Account created! {email} and USN {usn} are now bound to {device_id}.",
+        "email_queued": mail_info["queued"],
+        "email_status": mail_info["status"],
+        "message": f"Account created! Confirmation email sent to {email}." if mail_info["queued"] else f"Account created! {email} and USN {usn} are now bound.",
         "student": student_obj
     })
     resp.status_code = 201
@@ -1192,9 +1335,12 @@ def faculty_register():
         "subject": subject,
         "auth_provider": "local"
     }
+    mail_info = send_registration_email_async("faculty", email, fac_obj)
     resp = jsonify({
         "success": True,
-        "message": f"Faculty {name} registered with ID: {faculty_id} ({email})",
+        "email_queued": mail_info["queued"],
+        "email_status": mail_info["status"],
+        "message": f"Faculty {name} registered! Confirmation email sent to {email}." if mail_info["queued"] else f"Faculty {name} registered with ID: {faculty_id} ({email})",
         "faculty": fac_obj
     })
     resp.status_code = 201

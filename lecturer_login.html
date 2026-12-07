@@ -510,8 +510,8 @@
           const data = await res.json();
           if (res.ok && data.success) {
             localStorage.setItem('current_faculty', JSON.stringify(data.faculty));
-            showToast(`Faculty Registered! Entering console as ${data.faculty.name}...`, 'success', 'Registration Complete');
-            setTimeout(() => { window.location.href = "/faculty/console"; }, 800);
+            showToast(data.email_queued ? `Faculty registered! Confirmation email sent to ${email}.` : `Faculty Registered! Entering console as ${data.faculty.name}...`, 'success', 'Registration Complete');
+            setTimeout(() => { window.location.href = "/faculty/console"; }, 1000);
           } else {
             showToast(data.message || 'Registration failed. Please check details.', 'error', 'Registration Failed');
           }
