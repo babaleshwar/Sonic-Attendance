@@ -107,7 +107,61 @@
 
       /* Restrain loud decorative blur blobs so UI looks clean and intentional */
       .blur-3xl, [class*="blur-[1"] {
-        opacity: 0.25 !important;
+        opacity: 0.16 !important;
+      }
+
+      /* Obsidian + Warm Amber/Orange Night Theme (Matching REDSUN Reference) */
+      html.dark body,
+      html.dark .bg-background,
+      html.dark .bg-surface {
+        background-color: #07080b !important;
+        color: #f4f4f5 !important;
+      }
+      html.dark header,
+      html.dark aside,
+      html.dark footer {
+        background-color: rgba(10, 11, 15, 0.9) !important;
+        border-color: rgba(255, 255, 255, 0.08) !important;
+      }
+      html.dark [class*="bg-surface-container-low"],
+      html.dark [class*="bg-surface-container-lowest"],
+      html.dark [class*="bg-slate-900"],
+      html.dark [class*="bg-slate-950"] {
+        background-color: #101217 !important;
+        border-color: rgba(255, 255, 255, 0.08) !important;
+      }
+      html.dark [class*="bg-surface-container-high"],
+      html.dark [class*="bg-surface-container-highest"],
+      html.dark [class*="bg-slate-800"] {
+        background-color: #161820 !important;
+        border-color: rgba(255, 255, 255, 0.09) !important;
+      }
+      html.dark .sa-card:hover {
+        border-color: rgba(249, 115, 22, 0.4) !important;
+        box-shadow: 0 12px 36px -12px rgba(249, 115, 22, 0.16) !important;
+      }
+      html.dark input,
+      html.dark select,
+      html.dark textarea {
+        background-color: #0a0b0f !important;
+        border-color: rgba(255, 255, 255, 0.11) !important;
+        color: #f4f4f5 !important;
+      }
+      html.dark input:focus,
+      html.dark select:focus,
+      html.dark textarea:focus {
+        border-color: #f97316 !important;
+        box-shadow: 0 0 0 1px rgba(249, 115, 22, 0.35) !important;
+      }
+      html.dark form button[type="submit"],
+      html.dark #btn-google-complete,
+      html.dark #btn-google-lec-complete {
+        background: linear-gradient(180deg, #fb923c 0%, #ea580c 100%) !important;
+        color: #ffffff !important;
+        box-shadow: 0 6px 24px -6px rgba(249, 115, 22, 0.55) !important;
+      }
+      html.dark form button[type="submit"]:hover {
+        filter: brightness(1.06);
       }
 
       /* Day (Light) Mode Palette */

@@ -5,7 +5,7 @@
   <meta content="width=device-width, initial-scale=1.0" name="viewport" />
   <meta name="color-scheme" content="light dark" />
   <script>try{var s=localStorage.getItem("color-scheme");document.querySelector('meta[name="color-scheme"]').content=s==="light"||s==="dark"?s:"light dark";}catch(e){}</script>
-  <title>SonicAttend</title>
+  <title>SonicAttend — Ultrasonic Classroom Attendance</title>
   <link rel="icon" type="image/png" href="/logo.png" />
   <script src="/theme.js"></script>
 
@@ -26,96 +26,223 @@
       vertical-align: middle;
       line-height: 1;
     }
+    .horizon-arc {
+      position: relative;
+      width: min(560px, 92vw);
+      height: 120px;
+      margin: 0 auto;
+      overflow: hidden;
+      pointer-events: none;
+    }
+    .horizon-arc::before {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 18px;
+      transform: translateX(-50%);
+      width: 520px;
+      height: 520px;
+      border-radius: 9999px;
+      background: radial-gradient(circle at 50% 0%, rgba(249, 115, 22, 0.22) 0%, rgba(234, 88, 12, 0.06) 24%, transparent 56%);
+      border-top: 2px solid rgba(251, 146, 60, 0.72);
+      box-shadow: 0 -10px 42px rgba(249, 115, 22, 0.35), inset 0 8px 26px rgba(249, 115, 22, 0.18);
+    }
+    .horizon-arc::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0 0;
+      height: 52px;
+      background: linear-gradient(to top, #07080b 10%, transparent);
+    }
+    html.light-theme .horizon-arc::after {
+      background: linear-gradient(to top, #f1f5f9 10%, transparent);
+    }
+    .bottom-glow-panel {
+      box-shadow: inset 0 -2px 0 rgba(249, 115, 22, 0.45), 0 24px 48px -24px rgba(249, 115, 22, 0.22);
+    }
   </style>
 </head>
-<body class="bg-[#0b1326] text-slate-100 min-h-dvh font-['Inter',sans-serif] flex flex-col selection:bg-emerald-500/30 antialiased">
+<body class="bg-[#07080b] text-zinc-100 min-h-dvh font-['Inter',sans-serif] flex flex-col selection:bg-orange-500/30 antialiased">
 
-  <div class="fixed inset-0 pointer-events-none overflow-hidden -z-10" aria-hidden="true">
-    <div class="absolute -top-40 left-1/2 -translate-x-1/2 w-[38rem] h-[22rem] bg-gradient-to-b from-cyan-600/20 via-emerald-600/10 to-transparent blur-3xl rounded-full"></div>
-  </div>
-
-  <header class="border-b border-slate-800/80 bg-[#0b1326]/85 backdrop-blur-md">
-    <div class="max-w-4xl mx-auto px-5 py-3.5 flex items-center justify-between gap-4">
+  <header class="sticky top-0 z-50 border-b border-white/10 bg-[#07080b]/85 backdrop-blur-xl">
+    <div class="max-w-5xl mx-auto px-5 py-3.5 flex items-center justify-between gap-4">
       <div class="flex items-center gap-3">
         <button id="sonic-theme-toggle" type="button" aria-label="Toggle day or night mode"></button>
-        <a href="/" class="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 rounded-lg">
-          <img src="/logo.png" alt="SonicAttend" class="w-9 h-9 rounded-lg object-contain flex-shrink-0" />
-          <span class="text-lg font-bold font-['Plus_Jakarta_Sans',sans-serif] tracking-tight text-white">SonicAttend</span>
+        <a href="/" class="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 rounded-lg">
+          <img src="/logo.png" alt="SonicAttend" class="w-8 h-8 rounded-lg object-contain flex-shrink-0" />
+          <span class="text-base sm:text-lg font-bold font-['Plus_Jakarta_Sans',sans-serif] tracking-tight text-white">Sonic<span class="text-orange-400">Attend</span></span>
         </a>
       </div>
 
-      <nav aria-label="Account" id="header-auth-nav" class="flex items-center gap-2">
+      <nav aria-label="Primary" class="hidden md:flex items-center gap-6 text-xs font-medium text-zinc-400">
+        <a href="#portals" class="hover:text-white transition-colors">Portals</a>
+        <a href="#features" class="hover:text-white transition-colors">Features</a>
+        <a href="/login" class="hover:text-white transition-colors">Student</a>
+        <a href="/faculty/login" class="hover:text-white transition-colors">Lecturer</a>
+      </nav>
+
+      <nav aria-label="Account" id="header-auth-nav" class="flex items-center gap-2.5">
         <a href="/login"
-          class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-200 hover:bg-slate-800 border border-slate-700/80 transition-colors">
+          class="hidden sm:inline-flex px-3.5 py-2 rounded-lg text-xs font-medium text-zinc-200 hover:text-white border border-white/10 hover:border-white/20 transition-colors">
           Student Sign In
         </a>
         <a href="/faculty/login"
-          class="px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-purple-600 hover:bg-purple-500 transition-colors">
+          class="px-3.5 py-2 rounded-lg text-xs font-semibold text-white bg-gradient-to-b from-orange-400 to-orange-600 hover:brightness-110 transition-all shadow-[0_4px_18px_rgba(249,115,22,0.35)]">
           Lecturer Sign In
         </a>
       </nav>
     </div>
   </header>
 
-  <main class="max-w-4xl w-full mx-auto px-5 py-14 flex-1 flex flex-col justify-center gap-12">
+  <main class="max-w-5xl w-full mx-auto px-5 pt-14 pb-12 flex-1 flex flex-col gap-16">
 
-    <section class="text-center max-w-xl mx-auto space-y-3.5 sa-fade-up">
-      <h1 class="text-3xl sm:text-5xl font-bold font-['Plus_Jakarta_Sans',sans-serif] tracking-tight text-white leading-tight">
-        Attendance verified by <span class="text-emerald-400">inaudible sound</span>
+    <!-- Hero -->
+    <section class="text-center max-w-2xl mx-auto space-y-5 sa-fade-up">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#111319] border border-orange-500/30 text-[11px] font-medium text-zinc-300">
+        <span class="px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-400 font-semibold">17.5–19.3 kHz</span>
+        <span>Ultrasonic Attendance Verification</span>
+      </div>
+
+      <h1 class="text-4xl sm:text-6xl font-bold font-['Plus_Jakarta_Sans',sans-serif] tracking-tight text-white leading-[1.08]">
+        Attendance Verified by<br />
+        <span class="text-orange-400">Inaudible Sound</span>
       </h1>
-      <p class="text-slate-400 text-sm sm:text-base leading-relaxed">
-        Lecturers broadcast a rotating ultrasonic code. Students check in directly from their registered phone.
+
+      <p class="text-zinc-400 text-sm sm:text-base max-w-lg mx-auto leading-relaxed">
+        Lecturers broadcast a rotating acoustic code from a laptop. Students mark verified attendance in seconds from their bound phone.
       </p>
+
+      <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+        <a href="/login"
+          class="px-5 py-2.5 rounded-lg bg-[#14161e] hover:bg-[#1a1d27] border border-white/15 text-zinc-100 font-medium text-xs sm:text-sm transition-colors">
+          Student Sign In
+        </a>
+        <a href="/faculty/login"
+          class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-gradient-to-b from-orange-400 to-orange-600 hover:brightness-110 text-white font-semibold text-xs sm:text-sm shadow-[0_6px_26px_rgba(249,115,22,0.4)] transition-all">
+          <span>Lecturer Console</span>
+          <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+        </a>
+      </div>
+
+      <div class="pt-4">
+        <div class="horizon-arc" aria-hidden="true"></div>
+      </div>
     </section>
 
-    <section aria-label="Portals" class="grid grid-cols-1 sm:grid-cols-2 gap-5 max-w-3xl w-full mx-auto">
-
-      <div class="sa-card sa-fade-up sa-delay-1 rounded-2xl bg-slate-900/75 border border-slate-800/90 hover:border-slate-700 p-6 flex flex-col justify-between gap-6 shadow-sm">
-        <div class="space-y-2.5">
-          <div class="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700/80 flex items-center justify-center text-emerald-400">
-            <span class="material-symbols-outlined text-xl">school</span>
-          </div>
-          <h2 class="text-lg font-semibold text-white">Student</h2>
-          <p class="text-xs text-slate-400 leading-relaxed">
-            Sign in with your Gmail or USN to mark classroom attendance and view your monthly subject averages.
-          </p>
-        </div>
-        <div class="flex flex-col gap-2">
-          <a href="/login"
-            class="w-full py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs text-center transition-colors">
-            Sign In
-          </a>
-          <a href="/register"
-            class="w-full py-2 px-4 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-200 font-medium text-xs text-center border border-slate-700/70 transition-colors">
-            Create Student Account
-          </a>
-        </div>
+    <!-- Portals -->
+    <section id="portals" aria-label="Portals" class="space-y-6">
+      <div class="text-center space-y-1.5 sa-fade-up">
+        <h2 class="text-2xl sm:text-3xl font-bold font-['Plus_Jakarta_Sans',sans-serif] text-white">Choose Your Portal</h2>
+        <p class="text-xs sm:text-sm text-zinc-400">Direct access for students and lecturers using bound email credentials.</p>
       </div>
 
-      <div class="sa-card sa-fade-up sa-delay-2 rounded-2xl bg-slate-900/75 border border-slate-800/90 hover:border-slate-700 p-6 flex flex-col justify-between gap-6 shadow-sm">
-        <div class="space-y-2.5">
-          <div class="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700/80 flex items-center justify-center text-indigo-400">
-            <span class="material-symbols-outlined text-xl">co_present</span>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5 max-w-4xl mx-auto">
+
+        <div class="sa-card sa-fade-up sa-delay-1 rounded-2xl bg-[#101217] border border-white/10 p-6 flex flex-col justify-between gap-6">
+          <div class="space-y-3">
+            <div class="w-10 h-10 rounded-xl bg-orange-500/10 border border-orange-500/25 flex items-center justify-center text-orange-400">
+              <span class="material-symbols-outlined text-xl">school</span>
+            </div>
+            <h3 class="text-lg font-semibold text-white">Student Attendance</h3>
+            <p class="text-xs text-zinc-400 leading-relaxed">
+              Sign in with your Gmail or USN, listen for the live classroom ultrasonic token, and track your subject-wise monthly averages.
+            </p>
           </div>
-          <h2 class="text-lg font-semibold text-white">Lecturer</h2>
-          <p class="text-xs text-slate-400 leading-relaxed">
-            Sign in to start ultrasonic attendance sessions, review device re-bind requests, and export Excel reports.
-          </p>
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <a href="/login"
+              class="flex-1 py-2.5 px-4 rounded-lg bg-gradient-to-b from-orange-400 to-orange-600 hover:brightness-110 text-white font-semibold text-xs text-center transition-all">
+              Sign In
+            </a>
+            <a href="/register"
+              class="flex-1 py-2.5 px-4 rounded-lg bg-[#161820] hover:bg-[#1d202b] text-zinc-200 font-medium text-xs text-center border border-white/10 transition-colors">
+              Create Account
+            </a>
+          </div>
         </div>
-        <div class="flex flex-col gap-2">
-          <a href="/faculty/login"
-            class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs text-center transition-colors">
-            Sign In to Console
-          </a>
+
+        <div class="sa-card sa-fade-up sa-delay-2 rounded-2xl bg-[#101217] border border-white/10 p-6 flex flex-col justify-between gap-6">
+          <div class="space-y-3">
+            <div class="w-10 h-10 rounded-xl bg-orange-500/10 border border-orange-500/25 flex items-center justify-center text-orange-400">
+              <span class="material-symbols-outlined text-xl">co_present</span>
+            </div>
+            <h3 class="text-lg font-semibold text-white">Lecturer Command Console</h3>
+            <p class="text-xs text-zinc-400 leading-relaxed">
+              Broadcast rotating 15-second ultrasonic tokens, review device re-bind tickets, display fallback QR codes, and export Excel workbooks.
+            </p>
+          </div>
+          <div class="flex">
+            <a href="/faculty/login"
+              class="w-full py-2.5 px-4 rounded-lg bg-[#161820] hover:bg-[#1e212d] text-white font-semibold text-xs text-center border border-orange-500/35 transition-colors">
+              Faculty Sign In
+            </a>
+          </div>
         </div>
+
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section id="features" aria-label="Core Features" class="space-y-6">
+      <div class="text-center space-y-1.5 sa-fade-up">
+        <h2 class="text-2xl sm:text-3xl font-bold font-['Plus_Jakarta_Sans',sans-serif] text-white">Powerful Classroom Controls</h2>
+        <p class="text-xs sm:text-sm text-zinc-400">Built for fast in-room verification without proxy attendance.</p>
       </div>
 
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="sa-card sa-fade-up sa-delay-1 rounded-2xl bg-[#101217] border border-white/10 p-5 space-y-2.5">
+          <div class="w-9 h-9 rounded-lg bg-orange-500/10 border border-orange-500/25 flex items-center justify-center text-orange-400">
+            <span class="material-symbols-outlined text-[19px]">phonelink_lock</span>
+          </div>
+          <h3 class="text-sm font-semibold text-white">Email &amp; Device Binding</h3>
+          <p class="text-xs text-zinc-400 leading-relaxed">
+            Each student binds one Gmail and USN to one registered device, with lecturer approval for phone changes.
+          </p>
+        </div>
+
+        <div class="sa-card sa-fade-up sa-delay-2 rounded-2xl bg-[#101217] border border-white/10 p-5 space-y-2.5">
+          <div class="w-9 h-9 rounded-lg bg-orange-500/10 border border-orange-500/25 flex items-center justify-center text-orange-400">
+            <span class="material-symbols-outlined text-[19px]">graphic_eq</span>
+          </div>
+          <h3 class="text-sm font-semibold text-white">Acoustic + QR Verification</h3>
+          <p class="text-xs text-zinc-400 leading-relaxed">
+            Cryptographic 15-second tokens transmitted via 17.5–19.3 kHz audio, with rotating QR fallback.
+          </p>
+        </div>
+
+        <div class="sa-card sa-fade-up sa-delay-3 rounded-2xl bg-[#101217] border border-white/10 p-5 space-y-2.5">
+          <div class="w-9 h-9 rounded-lg bg-orange-500/10 border border-orange-500/25 flex items-center justify-center text-orange-400">
+            <span class="material-symbols-outlined text-[19px]">table_view</span>
+          </div>
+          <h3 class="text-sm font-semibold text-white">Excel Sync &amp; Monthly Avg</h3>
+          <p class="text-xs text-zinc-400 leading-relaxed">
+            Every verified check-in updates the Excel workbook and per-subject monthly averages automatically.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom CTA Panel -->
+    <section class="sa-fade-up rounded-2xl bg-[#101217] border border-white/10 p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5 bottom-glow-panel">
+      <div class="space-y-1.5">
+        <h2 class="text-xl sm:text-2xl font-bold font-['Plus_Jakarta_Sans',sans-serif] text-white">Ready for today's lecture?</h2>
+        <p class="text-xs sm:text-sm text-zinc-400">Sign in to start broadcasting or verify your classroom presence.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+        <a href="/login"
+          class="px-4 py-2.5 rounded-lg bg-[#161820] hover:bg-[#1d202b] border border-white/10 text-xs font-semibold text-zinc-100 transition-colors">
+          Student Portal
+        </a>
+        <a href="/faculty/login"
+          class="px-4 py-2.5 rounded-lg bg-gradient-to-b from-orange-400 to-orange-600 hover:brightness-110 text-xs font-semibold text-white transition-all">
+          Lecturer Portal
+        </a>
+      </div>
     </section>
 
   </main>
 
-  <footer class="border-t border-slate-800/60 py-4 px-5 text-center text-xs text-slate-500">
-    SonicAttend • VSMSRKITE Nipani
+  <footer class="border-t border-white/10 py-5 px-5 text-center text-xs text-zinc-500">
+    SonicAttend • VSM's S.R. Kittoor Institute of Technology, Nipani • Dept of Computer Science &amp; Engineering
   </footer>
 
   <script>
@@ -129,12 +256,12 @@
         const nav = document.getElementById('header-auth-nav');
         if (me.role === 'student' && nav) {
           nav.innerHTML = `
-            <a href="/attendance" class="px-3.5 py-2 rounded-lg text-xs font-bold text-slate-950 bg-emerald-400 hover:bg-emerald-300 transition-colors">
+            <a href="/attendance" class="px-3.5 py-2 rounded-lg text-xs font-semibold text-white bg-gradient-to-b from-orange-400 to-orange-600 hover:brightness-110 transition-all">
               Open Attendance (${me.user.usn})
             </a>`;
         } else if (me.role === 'faculty' && nav) {
           nav.innerHTML = `
-            <a href="/faculty/console" class="px-3.5 py-2 rounded-lg text-xs font-bold text-white bg-purple-600 hover:bg-purple-500 transition-colors">
+            <a href="/faculty/console" class="px-3.5 py-2 rounded-lg text-xs font-semibold text-white bg-gradient-to-b from-orange-400 to-orange-600 hover:brightness-110 transition-all">
               Open Console (${me.user.name})
             </a>`;
         }
