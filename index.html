@@ -57,54 +57,54 @@
     </div>
   </header>
 
-  <main class="max-w-4xl w-full mx-auto px-5 py-12 flex-1 flex flex-col justify-center gap-10">
+  <main class="max-w-4xl w-full mx-auto px-5 py-14 flex-1 flex flex-col justify-center gap-12">
 
-    <section class="text-center max-w-xl mx-auto space-y-3">
-      <h1 class="text-3xl sm:text-5xl font-extrabold font-['Plus_Jakarta_Sans',sans-serif] tracking-tight text-white leading-tight">
-        Attendance Verified by <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-emerald-400 to-teal-300">Inaudible Sound</span>
+    <section class="text-center max-w-xl mx-auto space-y-3.5 sa-fade-up">
+      <h1 class="text-3xl sm:text-5xl font-bold font-['Plus_Jakarta_Sans',sans-serif] tracking-tight text-white leading-tight">
+        Attendance verified by <span class="text-emerald-400">inaudible sound</span>
       </h1>
-      <p class="text-slate-400 text-sm sm:text-base">
+      <p class="text-slate-400 text-sm sm:text-base leading-relaxed">
         Lecturers broadcast a rotating ultrasonic code. Students check in directly from their registered phone.
       </p>
     </section>
 
     <section aria-label="Portals" class="grid grid-cols-1 sm:grid-cols-2 gap-5 max-w-3xl w-full mx-auto">
 
-      <div class="rounded-2xl bg-slate-900/70 border border-slate-800 p-6 flex flex-col justify-between gap-5">
+      <div class="sa-card sa-fade-up sa-delay-1 rounded-2xl bg-slate-900/75 border border-slate-800/90 hover:border-slate-700 p-6 flex flex-col justify-between gap-6 shadow-sm">
         <div class="space-y-2.5">
-          <div class="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+          <div class="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700/80 flex items-center justify-center text-emerald-400">
             <span class="material-symbols-outlined text-xl">school</span>
           </div>
-          <h2 class="text-lg font-bold text-white">Student</h2>
+          <h2 class="text-lg font-semibold text-white">Student</h2>
           <p class="text-xs text-slate-400 leading-relaxed">
             Sign in with your Gmail or USN to mark classroom attendance and view your monthly subject averages.
           </p>
         </div>
         <div class="flex flex-col gap-2">
           <a href="/login"
-            class="w-full py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs text-center transition-colors">
+            class="w-full py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs text-center transition-colors">
             Sign In
           </a>
           <a href="/register"
-            class="w-full py-2 px-4 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-cyan-300 font-semibold text-xs text-center border border-slate-700/70 transition-colors">
+            class="w-full py-2 px-4 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-200 font-medium text-xs text-center border border-slate-700/70 transition-colors">
             Create Student Account
           </a>
         </div>
       </div>
 
-      <div class="rounded-2xl bg-slate-900/70 border border-slate-800 p-6 flex flex-col justify-between gap-5">
+      <div class="sa-card sa-fade-up sa-delay-2 rounded-2xl bg-slate-900/75 border border-slate-800/90 hover:border-slate-700 p-6 flex flex-col justify-between gap-6 shadow-sm">
         <div class="space-y-2.5">
-          <div class="w-10 h-10 rounded-xl bg-purple-500/10 border border-purple-500/30 flex items-center justify-center text-purple-400">
+          <div class="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700/80 flex items-center justify-center text-indigo-400">
             <span class="material-symbols-outlined text-xl">co_present</span>
           </div>
-          <h2 class="text-lg font-bold text-white">Lecturer</h2>
+          <h2 class="text-lg font-semibold text-white">Lecturer</h2>
           <p class="text-xs text-slate-400 leading-relaxed">
             Sign in to start ultrasonic attendance sessions, review device re-bind requests, and export Excel reports.
           </p>
         </div>
         <div class="flex flex-col gap-2">
           <a href="/faculty/login"
-            class="w-full py-2.5 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs text-center transition-colors">
+            class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs text-center transition-colors">
             Sign In to Console
           </a>
         </div>

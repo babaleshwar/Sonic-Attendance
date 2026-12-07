@@ -51,6 +51,65 @@
         color-scheme: light;
       }
 
+      /* Smooth Slow-Motion Transitions & Cross-Document Sliding */
+      @media (prefers-reduced-motion: no-preference) {
+        @view-transition {
+          navigation: auto;
+        }
+        ::view-transition-old(root) {
+          animation: 480ms cubic-bezier(0.22, 1, 0.36, 1) both sa-vt-out;
+        }
+        ::view-transition-new(root) {
+          animation: 560ms cubic-bezier(0.22, 1, 0.36, 1) both sa-vt-in;
+        }
+        .sa-fade-up {
+          animation: sa-fade-up 780ms cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        .sa-delay-1 { animation-delay: 110ms; }
+        .sa-delay-2 { animation-delay: 220ms; }
+        .sa-delay-3 { animation-delay: 330ms; }
+        .sa-slide-in-right {
+          animation: sa-slide-right 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        .sa-slide-in-left {
+          animation: sa-slide-left 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        .sa-card {
+          transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1), border-color 320ms ease, box-shadow 380ms ease, background-color 380ms ease;
+        }
+        .sa-card:hover {
+          transform: translateY(-2px);
+        }
+      }
+
+      @keyframes sa-vt-out {
+        to { opacity: 0; transform: translateX(-18px); }
+      }
+      @keyframes sa-vt-in {
+        from { opacity: 0; transform: translateX(22px); }
+      }
+      @keyframes sa-fade-up {
+        from { opacity: 0; transform: translateY(18px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      @keyframes sa-slide-right {
+        from { opacity: 0; transform: translateX(22px); }
+        to { opacity: 1; transform: translateX(0); }
+      }
+      @keyframes sa-slide-left {
+        from { opacity: 0; transform: translateX(-22px); }
+        to { opacity: 1; transform: translateX(0); }
+      }
+
+      body, header, aside, footer, main section, input, select, button, a {
+        transition: background-color 420ms ease, color 320ms ease, border-color 320ms ease;
+      }
+
+      /* Restrain loud decorative blur blobs so UI looks clean and intentional */
+      .blur-3xl, [class*="blur-[1"] {
+        opacity: 0.25 !important;
+      }
+
       /* Day (Light) Mode Palette */
       html.light-theme body {
         background-color: #f1f5f9 !important;
