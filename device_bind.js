@@ -24,10 +24,11 @@
       tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
     } catch (e) {}
 
-    // Exclude volatile browser traits (devicePixelRatio, canvas pixels, crypto.subtle availability)
-    // so HTTP LAN (10.x.x.x), localhost, and 127.0.0.1 always compute the exact same ID on one device.
+    // Exclude volatile browser traits (minor browser versions, devicePixelRatio, canvas pixels, crypto.subtle)
+    // so page refreshes, HTTP LAN (10.x.x.x), localhost, and HTTPS always compute the exact same ID on one device.
+    const uaCore = String(nav.userAgent || "").replace(/\/\d+(\.\d+)*/g, "");
     const traits = [
-      nav.userAgent || "",
+      uaCore,
       nav.platform || "",
       nav.language || "",
       String(nav.hardwareConcurrency || ""),

@@ -248,26 +248,7 @@ function showToast(message, type = 'info', title = '') {
   
   <main class="relative z-10 flex-1 px-4 pt-24 pb-12 w-full max-w-md mx-auto flex flex-col">
     
-    <section class="mt-2 mb-4 w-full">
-      <div
-        class="flex items-center justify-between px-3.5 py-2 rounded-xl bg-surface-container-low/70 border border-outline-variant/30 backdrop-blur-md shadow-sm">
-        <div class="flex items-center gap-2">
-          <div class="relative flex items-center justify-center w-3 h-3">
-            <span class="absolute w-3 h-3 rounded-full bg-secondary/30 animate-ping"></span>
-            <span class="relative w-2 h-2 rounded-full bg-secondary"></span>
-          </div>
-          <span class="text-label-md font-label-md text-on-surface tracking-wide">
-            Classroom Channel Ready
-          </span>
-        </div>
-        <div class="flex items-center gap-1 text-tertiary">
-          <span class="material-symbols-outlined text-[16px]">graphic_eq</span>
-          <span class="text-label-sm font-label-sm tracking-widest font-bold">17.5–19.3 kHz Channel Ready</span>
-        </div>
-      </div>
-    </section>
-    
-    <section class="mb-5 w-full">
+    <section class="mt-2 mb-5 w-full">
       <div
         class="grid grid-cols-2 p-1.5 rounded-full bg-surface-container-lowest/90 border border-outline-variant/30 backdrop-blur-lg shadow-inner">
         
@@ -288,34 +269,22 @@ function showToast(message, type = 'info', title = '') {
     </section>
     
     <section
-      class="w-full rounded-2xl bg-surface-container-low/75 border border-outline-variant/40 backdrop-blur-2xl p-5 shadow-[0_16px_40px_rgba(0,0,0,0.55),inset_0_1px_0_0_rgba(255,255,255,0.08)] relative overflow-hidden">
+      class="w-full rounded-2xl bg-surface-container-low/75 border border-outline-variant/40 backdrop-blur-2xl p-5 sm:p-6 shadow-[0_16px_40px_rgba(0,0,0,0.55),inset_0_1px_0_0_rgba(255,255,255,0.08)] relative overflow-hidden">
       
       <div
         class="absolute top-0 left-12 right-12 h-[1px] bg-gradient-to-r from-transparent via-secondary/40 to-transparent">
-      </div>
-      
-      <div class="flex items-center justify-between gap-2 mb-3.5">
-        <div
-          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary-container/80 border border-primary/30 text-primary">
-          <span class="material-symbols-outlined text-[15px]" style="font-variation-settings: 'FILL' 1;">lock</span>
-          <span class="text-label-sm font-label-sm tracking-wider uppercase">Step 01 / Device Verification</span>
-        </div>
-        <div class="flex items-center gap-1 text-on-surface-variant">
-          <span class="material-symbols-outlined text-[16px] text-tertiary">fingerprint</span>
-          <span class="text-label-sm font-label-sm">Device ID</span>
-        </div>
       </div>
       
       <div class="grid grid-cols-2 p-1 rounded-xl bg-surface-container-highest/50 border border-outline-variant/30 mb-5 gap-1">
         <button id="btn-mode-login" type="button"
           class="py-2 px-3 inline-flex items-center justify-center gap-1.5 text-center text-label-md font-medium rounded-lg text-on-surface-variant hover:text-on-surface transition-all">
           <span class="material-symbols-outlined text-[17px]">login</span>
-          <span>Daily Login</span>
+          <span>Sign In</span>
         </button>
         <button id="btn-mode-register" type="button"
           class="py-2 px-3 inline-flex items-center justify-center gap-1.5 text-center text-label-md font-bold rounded-lg bg-secondary-container/30 border border-secondary/50 text-secondary transition-all">
           <span class="material-symbols-outlined text-[17px]">person_add</span>
-          <span>New Registration</span>
+          <span>Create Account</span>
         </button>
       </div>
 
@@ -325,34 +294,29 @@ function showToast(message, type = 'info', title = '') {
             Student Sign In
           </h1>
           <p class="mt-1 text-body-sm font-body-sm text-on-surface-variant leading-relaxed">
-            Sign in with your bound Gmail / Email (or USN) &amp; Password on your registered phone.
+            Sign in with your Gmail / Email or USN on your registered device.
           </p>
         </div>
 
         <form id="form-login" class="space-y-4">
           
           <div class="space-y-1.5">
-            <div class="flex items-center justify-between">
-              <label class="block text-label-md font-label-md text-on-surface" for="loginIdentifier">
-                Student Email (Gmail) or USN
-              </label>
-              <span class="text-label-sm font-label-sm px-1.5 py-0.5 rounded bg-surface-container-high text-tertiary font-mono">
-                1 Email = 1 USN
-              </span>
-            </div>
+            <label class="block text-label-md font-label-md text-on-surface" for="loginIdentifier">
+              Student Email (Gmail) or USN
+            </label>
             <div class="relative flex items-center">
               <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-on-surface-variant">
                 <span class="material-symbols-outlined text-[20px]">mail</span>
               </div>
               <input
-                class="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-surface-container-highest/40 border border-outline-variant/40 text-on-surface placeholder:text-on-surface-variant/50 text-body-sm font-body-sm font-mono focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary/40 transition-all shadow-inner"
-                id="loginIdentifier" name="identifier" placeholder="student@gmail.com or 2VS24CS050" required="" type="text" />
+                class="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-surface-container-highest/40 border border-outline-variant/40 text-on-surface placeholder:text-on-surface-variant/50 text-body-sm font-body-sm focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary/40 transition-all shadow-inner"
+                id="loginIdentifier" name="identifier" autocomplete="email" placeholder="name@gmail.com or USN" required="" type="text" />
             </div>
           </div>
 
           <div class="space-y-1.5">
             <label class="block text-label-md font-label-md text-on-surface" for="loginPassword">
-              Secret Password
+              Password
             </label>
             <div class="relative flex items-center">
               <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-on-surface-variant">
@@ -360,16 +324,8 @@ function showToast(message, type = 'info', title = '') {
               </div>
               <input
                 class="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-surface-container-highest/40 border border-outline-variant/40 text-on-surface placeholder:text-on-surface-variant/50 text-body-sm font-body-sm tracking-widest focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary/40 transition-all shadow-inner"
-                id="loginPassword" name="password" placeholder="••••••••" required="" type="password" />
+                id="loginPassword" name="password" autocomplete="current-password" placeholder="Enter your password" required="" type="password" />
             </div>
-          </div>
-
-          <div class="p-2.5 rounded-xl bg-secondary-container/15 border border-secondary/30 flex items-center justify-between text-xs text-secondary">
-            <div class="flex items-center gap-2">
-              <span class="material-symbols-outlined text-[18px]">phonelink_lock</span>
-              <span id="detected-device-label">Hardware Device ID</span>
-            </div>
-            <span id="detected-device-id" class="font-mono text-[11px] text-tertiary">Detecting...</span>
           </div>
 
           <div class="pt-1">
@@ -377,7 +333,7 @@ function showToast(message, type = 'info', title = '') {
               class="w-full relative group overflow-hidden py-3.5 px-4 rounded-xl bg-gradient-to-r from-secondary-container via-secondary to-tertiary text-on-secondary font-headline-sm text-headline-sm flex items-center justify-center gap-2 shadow-[0_8px_24px_rgba(78,222,163,0.35)] active:scale-98 transition-all hover:brightness-105"
               type="submit">
               <span class="material-symbols-outlined text-[22px]">login</span>
-              <span class="tracking-tight">Sign In to Attendance</span>
+              <span class="tracking-tight">Sign In</span>
               <span class="material-symbols-outlined text-[20px] ml-0.5 group-hover:translate-x-1 transition-transform">arrow_forward</span>
             </button>
           </div>
@@ -385,12 +341,11 @@ function showToast(message, type = 'info', title = '') {
           <div id="google-login-section" class="hidden pt-1 space-y-2">
             <div class="flex items-center gap-2 text-[11px] text-on-surface-variant uppercase tracking-wider">
               <div class="h-px flex-1 bg-outline-variant/30"></div>
-              <span>Or Sign In With Gmail</span>
+              <span>Or</span>
               <div class="h-px flex-1 bg-outline-variant/30"></div>
             </div>
             <div id="google-student-login-btn" class="flex justify-center"></div>
           </div>
-          <p id="google-login-hint" class="hidden text-[11px] text-center text-on-surface-variant/70"></p>
 
           <div id="rebind-ticket-panel" class="hidden p-3.5 rounded-xl bg-error/10 border border-error/40 space-y-2.5 text-xs">
             <div class="flex items-center gap-2 text-error font-bold">
@@ -423,9 +378,9 @@ function showToast(message, type = 'info', title = '') {
           <span>Finish Binding Google Account</span>
         </div>
         <p id="google-complete-email" class="text-xs font-mono text-tertiary"></p>
-        <input id="gCompleteUsn" type="text" placeholder="Enter University USN (e.g., 2VS24CS050)"
+        <input id="gCompleteUsn" type="text" placeholder="Enter your University USN"
           class="w-full px-3 py-2 rounded-lg bg-surface-container-highest/50 border border-outline-variant/40 text-on-surface text-xs uppercase font-mono" />
-        <input id="gCompleteMobile" type="tel" maxlength="10" placeholder="10-digit Registered Mobile"
+        <input id="gCompleteMobile" type="tel" maxlength="10" placeholder="10-digit mobile number"
           class="w-full px-3 py-2 rounded-lg bg-surface-container-highest/50 border border-outline-variant/40 text-on-surface text-xs" />
         <select id="gCompleteBatch"
           class="w-full px-3 py-2 rounded-lg bg-surface-container-highest/50 border border-outline-variant/40 text-on-surface text-xs">
@@ -435,17 +390,17 @@ function showToast(message, type = 'info', title = '') {
         <button id="btn-google-complete" type="button"
           class="w-full py-2.5 px-4 rounded-xl bg-secondary text-on-secondary font-bold text-xs flex items-center justify-center gap-1.5">
           <span class="material-symbols-outlined text-[18px]">phonelink_lock</span>
-          <span>Bind Google Email, USN &amp; This Device</span>
+          <span>Complete Setup</span>
         </button>
       </div>
 
       <div id="view-register" class="space-y-4">
         <div>
           <h1 class="text-headline-md font-headline-md text-on-surface tracking-tight leading-snug">
-            Student Registration
+            Create Student Account
           </h1>
           <p class="mt-1 text-body-sm font-body-sm text-on-surface-variant leading-relaxed">
-            One-time setup: Bind your university credentials permanently to this phone.
+            Register with your Gmail and USN to bind your phone.
           </p>
         </div>
 
@@ -453,7 +408,7 @@ function showToast(message, type = 'info', title = '') {
           
           <div class="space-y-1">
             <label class="block text-label-md font-label-md text-on-surface" for="regFullName">
-              Official Registered Full Name
+              Full Name
             </label>
             <div class="relative flex items-center">
               <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-on-surface-variant">
@@ -461,7 +416,7 @@ function showToast(message, type = 'info', title = '') {
               </div>
               <input
                 class="w-full pl-10 pr-3.5 py-2 rounded-xl bg-surface-container-highest/40 border border-outline-variant/40 text-on-surface placeholder:text-on-surface-variant/50 text-body-sm font-body-sm focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary/40 transition-all shadow-inner"
-                id="regFullName" placeholder="e.g., PANKAJ M BABALESHWAR" required="" type="text"  />
+                id="regFullName" autocomplete="name" placeholder="Enter your full name" required="" type="text" />
             </div>
           </div>
 
@@ -475,13 +430,13 @@ function showToast(message, type = 'info', title = '') {
               </div>
               <input
                 class="w-full pl-10 pr-3.5 py-2 rounded-xl bg-surface-container-highest/40 border border-outline-variant/40 text-on-surface placeholder:text-on-surface-variant/50 text-body-sm font-body-sm uppercase font-mono tracking-wider focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary/40 transition-all shadow-inner"
-                id="regUsn" placeholder="e.g., 2VS24CS050" required="" type="text" />
+                id="regUsn" autocomplete="off" placeholder="Enter your USN" required="" type="text" />
             </div>
           </div>
 
           <div class="space-y-1">
             <label class="block text-label-md font-label-md text-on-surface" for="regEmail">
-              Student Email / Gmail ID (Bound Permanently)
+              Email / Gmail ID
             </label>
             <div class="relative flex items-center">
               <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-on-surface-variant">
@@ -489,13 +444,13 @@ function showToast(message, type = 'info', title = '') {
               </div>
               <input
                 class="w-full pl-10 pr-3.5 py-2 rounded-xl bg-surface-container-highest/40 border border-outline-variant/40 text-on-surface placeholder:text-on-surface-variant/50 text-body-sm font-body-sm focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary/40 transition-all shadow-inner"
-                id="regEmail" placeholder="e.g., student.name@gmail.com" required="" type="email" />
+                id="regEmail" autocomplete="email" placeholder="name@gmail.com" required="" type="email" />
             </div>
           </div>
 
           <div class="space-y-1">
             <label class="block text-label-md font-label-md text-on-surface" for="regBatch">
-              Class / Semester &amp; Branch
+              Semester &amp; Branch
             </label>
             <div class="relative flex items-center">
               <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-on-surface-variant">
@@ -504,16 +459,15 @@ function showToast(message, type = 'info', title = '') {
               <select
                 class="w-full pl-10 pr-10 py-2 rounded-xl bg-surface-container-highest/40 border border-outline-variant/40 text-on-surface text-body-sm font-body-sm focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary/40 transition-all appearance-none cursor-pointer"
                 id="regBatch">
-                <option class="bg-surface-container" selected="" value="5th Sem - Computer Science & Engg">5th Sem - Computer Science & Engg</option>
-                <option class="bg-surface-container" value="5th Sem - Computer Science &amp; Engg">5th Sem - CSE</option>
-                <option class="bg-surface-container" value="7th Sem - Computer Science & Engg">7th Sem - Computer Science & Engg</option>
+                <option class="bg-surface-container" selected="" value="5th Sem - Computer Science & Engineering">5th Sem - Computer Science & Engg</option>
+                <option class="bg-surface-container" value="7th Sem - Computer Science & Engineering">7th Sem - Computer Science & Engg</option>
               </select>
             </div>
           </div>
 
           <div class="space-y-1">
             <label class="block text-label-md font-label-md text-on-surface" for="regMobile">
-              Registered Mobile Number (As per VTU Portal)
+              Mobile Number
             </label>
             <div class="relative flex items-center">
               <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-on-surface-variant">
@@ -521,13 +475,13 @@ function showToast(message, type = 'info', title = '') {
               </div>
               <input
                 class="w-full pl-10 pr-3.5 py-2 rounded-xl bg-surface-container-highest/40 border border-outline-variant/40 text-on-surface placeholder:text-on-surface-variant/50 text-body-sm font-body-sm focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary/40 transition-all shadow-inner"
-                id="regMobile" maxlength="10" placeholder="e.g., 9876543210" required="" type="tel"  />
+                id="regMobile" autocomplete="tel" maxlength="10" placeholder="10-digit mobile number" required="" type="tel" />
             </div>
           </div>
 
           <div class="space-y-1">
             <label class="block text-label-md font-label-md text-on-surface" for="regPassword">
-              Create Secret Password
+              Create Password
             </label>
             <div class="relative flex items-center">
               <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-on-surface-variant">
@@ -535,69 +489,35 @@ function showToast(message, type = 'info', title = '') {
               </div>
               <input
                 class="w-full pl-10 pr-3.5 py-2 rounded-xl bg-surface-container-highest/40 border border-outline-variant/40 text-on-surface placeholder:text-on-surface-variant/50 text-body-sm font-body-sm tracking-widest focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary/40 transition-all shadow-inner"
-                id="regPassword" placeholder="••••••••" required="" type="password"  />
+                id="regPassword" autocomplete="new-password" placeholder="Create password" required="" type="password" />
             </div>
           </div>
-
-          <div class="mt-2 p-3 rounded-xl bg-surface-container-highest/30 border border-secondary/35 text-xs text-on-surface-variant space-y-1.5">
-            <div class="flex items-center gap-2 text-secondary font-bold">
-              <span class="material-symbols-outlined text-[18px]">lock</span>
-              <span>One-Time Hardware Binding</span>
-            </div>
-            <p class="text-[11px] leading-tight">
-              This account will lock to this phone. Proxies from other phones will be rejected.
-            </p>
-          </div>
-
-          
 
           <div class="pt-2">
             <button
               class="w-full relative group overflow-hidden py-3 px-4 rounded-xl bg-gradient-to-r from-secondary-container via-secondary to-tertiary text-on-secondary font-headline-sm text-headline-sm flex items-center justify-center gap-2 shadow-[0_8px_24px_rgba(78,222,163,0.35)] active:scale-98 transition-all hover:brightness-105"
               type="submit">
               <span class="material-symbols-outlined text-[20px]">phonelink_lock</span>
-              <span class="tracking-tight">Authorize &amp; Bind Device</span>
+              <span class="tracking-tight">Register &amp; Bind Device</span>
             </button>
           </div>
 
           <p class="text-center text-body-sm text-on-surface-variant pt-1">
             Already registered? 
             <button type="button" onclick="switchToLogin()" class="text-secondary hover:underline font-bold">
-              Back to Login
+              Sign In
             </button>
           </p>
         </form>
       </div>
     </section>
     
-    <section class="mt-6 mb-4 flex flex-col items-center">
-      
-      <div class="w-full flex items-center justify-center my-2 relative">
-        <div class="w-full h-[1px] bg-outline-variant/30"></div>
-        <span
-          class="absolute px-3 bg-surface text-on-surface-variant text-label-sm font-label-sm uppercase font-bold tracking-widest">
-          OR
-        </span>
-      </div>
-      
-      <button onclick="window.location.href='/faculty/login';"
-        class="mt-3 w-full py-3 px-4 rounded-xl bg-surface-container-high/60 hover:bg-surface-container-high border border-outline-variant/40 flex items-center justify-center gap-2.5 text-on-surface text-label-lg font-label-lg active:scale-98 transition-all shadow-sm"
-        type="button">
-        <span class="material-symbols-outlined text-[20px] text-tertiary">co_present</span>
-        <span>Are you a Lecturer? Sign in with Email / Faculty ID</span>
-      </button>
-    </section>
-    
     <footer
-      class="mt-auto pt-4 text-center space-y-1 text-label-sm font-label-sm text-on-surface-variant/70 border-t border-outline-variant/15">
-      <p class="flex items-center justify-center gap-1.5 font-mono">
-        <span class="material-symbols-outlined text-[14px] text-secondary">graphic_eq</span>
-        <span>SonicAttend v2.4 • VTU Regulated • Ultrasonic FSK Protocol (17.5–19.3 kHz)</span>
+      class="mt-auto pt-5 text-center space-y-1 text-label-sm font-label-sm text-on-surface-variant/70">
+      <p class="text-[11px] text-on-surface-variant/60">
+        VSMSRKITE Nipani • Department of Computer Science &amp; Engineering
       </p>
-      <p class="text-[10px] text-on-surface-variant/50">
-        VSM's S.R. Kittoor Institute of Technology, Nipani • Department of Computer Science & Engineering
-      </p>
-      <p class="pt-2"><a href="/" class="text-xs text-primary underline">← Back to SonicAttend Home Hub</a></p>
+      <p class="pt-1"><a href="/" class="text-xs text-primary underline">← Back to Home</a></p>
     </footer>
   </main>
   <script>
@@ -815,20 +735,9 @@ function showToast(message, type = 'info', title = '') {
         }
       } catch (e) {}
 
-      const devId = await SonicDevice.getDeviceId();
-      const devEl = document.getElementById('detected-device-id');
-      if (devEl) devEl.textContent = '#' + devId;
-
       SonicDevice.initGoogleButton(
         'google-student-login-btn',
-        (credential) => submitGoogleCredential(credential),
-        (reason) => {
-          const hint = document.getElementById('google-login-hint');
-          if (hint && reason) {
-            hint.textContent = reason;
-            hint.classList.remove('hidden');
-          }
-        }
+        (credential) => submitGoogleCredential(credential)
       ).then(() => {
         const gBtn = document.getElementById('google-student-login-btn');
         if (gBtn && gBtn.children.length > 0) {
