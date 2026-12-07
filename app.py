@@ -41,7 +41,7 @@ RESEND_FROM = os.environ.get("RESEND_FROM", "").strip() or (
     f"{SMTP_FROM_NAME} <{SMTP_EMAIL}>" if SMTP_EMAIL else "SonicAttend <onboarding@resend.dev>"
 )
 
-PUBLIC_FILES = {"logo.png", "sonic_codec.js", "device_bind.js", "favicon.ico"}
+PUBLIC_FILES = {"logo.png", "sonic_codec.js", "device_bind.js", "theme.js", "favicon.ico"}
 
 app = Flask(__name__, static_folder=None)
 

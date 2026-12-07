@@ -4,8 +4,11 @@
 <head>
   <meta charset="utf-8" />
   <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+  <meta name="color-scheme" content="light dark" />
+  <script>try{var s=localStorage.getItem("color-scheme");document.querySelector('meta[name="color-scheme"]').content=s==="light"||s==="dark"?s:"light dark";}catch(e){}</script>
   <title>SonicAttend Lecturer Console - VSMSRKITE Nipani</title>
   <link rel="icon" type="image/png" href="/logo.png" />
+  <script src="/theme.js"></script>
   <script src="/sonic_codec.js"></script>
 
   <link href="https://fonts.googleapis.com" rel="preconnect" />
@@ -138,6 +141,7 @@
     <div class="flex justify-between items-center w-full px-4 sm:px-6 lg:px-8 max-w-full h-16 gap-3">
 
       <div class="flex items-center gap-3 shrink-0">
+        <button id="sonic-theme-toggle" type="button" aria-label="Toggle day or night mode"></button>
         <a href="/" class="flex items-center gap-2.5 sm:gap-3 group" title="Return to SonicAttend Home">
           <img alt="SonicAttend Brand Logo"
             class="w-10 h-10 object-contain drop-shadow-[0_2px_10px_rgba(78,222,163,0.35)] flex-shrink-0 group-hover:scale-105 transition-transform"
