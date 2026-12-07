@@ -700,8 +700,11 @@
       </p>
 
       <div
-        class="p-3 bg-white rounded-xl shadow-xl border-2 border-secondary/60 relative flex items-center justify-center">
-        <img id="emergency-qr-img" src="" alt="Dynamic Acoustic Token QR Code" class="w-48 h-48 rounded" />
+        class="p-3 bg-white rounded-xl shadow-xl border-2 border-secondary/60 relative flex items-center justify-center w-56 h-56">
+        <img id="emergency-qr-img" src="" alt="Dynamic Acoustic Token QR Code" class="w-48 h-48 rounded hidden" />
+        <div id="eqr-standby-placeholder" class="text-slate-600 text-xs font-medium px-3">
+          Start Broadcast to generate live QR code
+        </div>
       </div>
 
       <div
@@ -1066,7 +1069,9 @@
         if (data.is_active && data.session) {
           updateQRModalPayload(data.session);
         } else {
+          lastQRToken = '';
           const qrImg = document.getElementById('emergency-qr-img');
+          const placeholder = document.getElementById('eqr-standby-placeholder');
           const courseEl = document.getElementById('eqr-course-code');
           const tokenEl = document.getElementById('eqr-token-display');
           const countEl = document.getElementById('eqr-countdown');
@@ -1075,7 +1080,11 @@
           if (tokenEl) tokenEl.textContent = '#STANDBY';
           if (countEl) countEl.textContent = '--';
           if (hashEl) hashEl.textContent = 'Start broadcast to generate token';
-          if (qrImg) qrImg.removeAttribute('src');
+          if (qrImg) {
+            qrImg.removeAttribute('src');
+            qrImg.classList.add('hidden');
+          }
+          if (placeholder) placeholder.classList.remove('hidden');
         }
       } catch (e) { }
     }
@@ -1083,6 +1092,7 @@
     function updateQRModalPayload(session) {
       if (!session) return;
       const qrImg = document.getElementById('emergency-qr-img');
+      const placeholder = document.getElementById('eqr-standby-placeholder');
       const courseEl = document.getElementById('eqr-course-code');
       const tokenEl = document.getElementById('eqr-token-display');
       const countEl = document.getElementById('eqr-countdown');
@@ -1095,14 +1105,14 @@
 
       if (qrImg && session.current_token !== lastQRToken) {
         lastQRToken = session.current_token;
-        const qrPayload = JSON.stringify({
-          portal: 'SonicAttend-VTU',
-          course: session.subject_code,
-          token: session.current_token,
-          channel: 'ACOUSTIC_FALLBACK_OPTICAL',
-          timestamp: Date.now()
-        });
-        qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(qrPayload)}&margin=4`;
+        const qrUrl = `${window.location.origin}/attendance?token=${encodeURIComponent(session.current_token)}`;
+        qrImg.onerror = () => {
+          qrImg.onerror = null;
+          qrImg.src = `https://quickchart.io/qr?size=220&margin=2&text=${encodeURIComponent(qrUrl)}`;
+        };
+        qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(qrUrl)}&margin=4`;
+        qrImg.classList.remove('hidden');
+        if (placeholder) placeholder.classList.add('hidden');
       }
     }
 

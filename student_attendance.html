@@ -962,18 +962,23 @@
       }, 4000);
     }
 
-    // Initialize on page load (verify authenticated student session + hardware binding)
+    // Initialize on page load (verify authenticated student session + hardware binding + QR token auto-checkin)
     window.addEventListener('load', async () => {
+      const qrToken = (new URLSearchParams(window.location.search).get('token') || '').replace(/^#/, '').trim();
+      const loginTarget = qrToken
+        ? `/login?next=${encodeURIComponent('/attendance?token=' + encodeURIComponent(qrToken))}`
+        : '/login';
+
       try {
         const authRes = await fetch('/api/auth/me');
         if (!authRes.ok) {
           localStorage.removeItem('current_student');
-          window.location.href = '/login';
+          window.location.href = loginTarget;
           return;
         }
         const me = await authRes.json();
         if (!me.authenticated || me.role !== 'student') {
-          window.location.href = '/login';
+          window.location.href = loginTarget;
           return;
         }
         localStorage.setItem('current_student', JSON.stringify(me.user));
@@ -983,15 +988,23 @@
         }
       } catch (e) {
         if (!getSavedStudent().usn) {
-          window.location.href = '/login';
+          window.location.href = loginTarget;
           return;
         }
       }
       renderStudentCard();
-      syncActiveSession();
+      await syncActiveSession();
       loadStudentSummary();
       loadStudentHistory();
       setInterval(syncActiveSession, 2000);
+
+      if (qrToken) {
+        window.history.replaceState({}, '', '/attendance');
+        const manualInp = document.getElementById('manual-token-input');
+        if (manualInp) manualInp.value = qrToken;
+        showToast(`Verifying QR Token #${qrToken}...`, 'info', 'QR Check-in');
+        await performCheckinBackend('Fallback QR Scan', qrToken);
+      }
     });
   </script>
 </body>

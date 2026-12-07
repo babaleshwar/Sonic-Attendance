@@ -557,6 +557,11 @@ function showToast(message, type = 'info', title = '') {
     let pendingGoogleCredential = null;
     let lastLoginAttempt = { identifier: '', password: '' };
 
+    function getPostAuthRedirect() {
+      const next = new URLSearchParams(window.location.search).get('next') || '';
+      return next.startsWith('/attendance') ? next : '/attendance';
+    }
+
     function saveStudentSession(student) {
       localStorage.setItem('current_student', JSON.stringify(student));
       if (student && student.bound_device_id) {
@@ -577,7 +582,7 @@ function showToast(message, type = 'info', title = '') {
         if (res.ok && data.success) {
           saveStudentSession(data.student);
           showToast(data.message || 'Signed in with Google!', 'success', 'Google Verified');
-          setTimeout(() => { window.location.href = "/attendance"; }, 600);
+          setTimeout(() => { window.location.href = getPostAuthRedirect(); }, 600);
         } else if (res.status === 202 && data.needs_profile) {
           pendingGoogleCredential = credential;
           const card = document.getElementById('google-profile-complete');
@@ -628,7 +633,7 @@ function showToast(message, type = 'info', title = '') {
           const data = await res.json();
           if (res.ok && data.success) {
             saveStudentSession(data.student);
-            window.location.href = "/attendance";
+            window.location.href = getPostAuthRedirect();
           } else if (data.error_code === 'device_mismatch') {
             showMismatchPanel(data, password);
             showToast(data.message || 'Hardware device mismatch.', 'error', 'Device Locked');
@@ -711,7 +716,7 @@ function showToast(message, type = 'info', title = '') {
           if (res.ok && data.success) {
             saveStudentSession(data.student);
             showToast(data.email_queued ? `Account created! Confirmation email sent to ${email}.` : (data.message || `Account bound to ${email}.`), 'success', 'Registered');
-            setTimeout(() => { window.location.href = "/attendance"; }, 1100);
+            setTimeout(() => { window.location.href = getPostAuthRedirect(); }, 1100);
           } else {
             showToast(data.message || 'Registration failed. Please check the entered details.', 'error', 'Registration Failed');
           }
@@ -729,7 +734,7 @@ function showToast(message, type = 'info', title = '') {
           const me = await res.json();
           if (me.authenticated && me.role === 'student') {
             saveStudentSession(me.user);
-            window.location.href = "/attendance";
+            window.location.href = getPostAuthRedirect();
             return;
           }
         }
