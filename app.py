@@ -37,6 +37,7 @@ except ImportError:
 
 TEST_MODE = os.environ.get("SONIC_TEST_MODE", "0") == "1"
 ALLOW_DB_VIEW = os.environ.get("SONIC_ALLOW_DB_VIEW", "0") == "1"
+SONIC_ADMIN_KEY = os.environ.get("SONIC_ADMIN_KEY", "").strip()
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
 AUTH_SECRET = os.environ.get("SONIC_AUTH_SECRET", "SonicAttend-Auth-Secret-2026-VSM")
 AUTH_COOKIE_NAME = "sonic_auth"
@@ -625,24 +626,51 @@ def reset_db_endpoint():
         conn = get_db()
         cursor = conn.cursor()
         tables = [
-            'faculty',
-            'courses',
-            'students',
-            'class_sessions',
             'attendance_records',
             'device_rebinding_tickets',
-            'timetable'
+            'class_sessions',
+            'courses',
+            'timetable',
+            'students',
+            'faculty'
         ]
         for t in tables:
-            cursor.execute(f"DELETE FROM {t};")
+            cursor.execute(f"DELETE FROM {t}")
         conn.commit()
-        cursor.execute("VACUUM;")
+        if not USE_POSTGRES:
+            cursor.execute("VACUUM;")
         conn.close()
         return jsonify({
             "success": True,
             "message": "Database completely refreshed and cleared successfully. Ready for fresh testing."
         })
     except Exception as e:
+        return jsonify({"success": False, "message": str(e)}), 500
+
+@app.route("/api/admin/db/reset", methods=["POST"])
+def admin_reset_db():
+    admin_key = os.environ.get("SONIC_ADMIN_KEY", "").strip() or SONIC_ADMIN_KEY
+    if not admin_key:
+        return jsonify({"success": False, "message": "Set SONIC_ADMIN_KEY in Environment Variables to enable admin reset."}), 403
+    data = request.get_json(silent=True) or {}
+    provided = str(data.get("admin_key") or request.headers.get("X-Admin-Key") or "").strip()
+    if not provided or not hmac.compare_digest(provided, admin_key):
+        return jsonify({"success": False, "message": "Invalid Admin Key."}), 403
+    try:
+        conn = get_db()
+        cursor = conn.cursor()
+        for t in ['attendance_records', 'device_rebinding_tickets', 'class_sessions', 'courses', 'timetable', 'students', 'faculty']:
+            cursor.execute(f"DELETE FROM {t}")
+        conn.commit()
+        conn.close()
+        if os.path.exists(EXCEL_PATH):
+            try:
+                os.remove(EXCEL_PATH)
+            except Exception:
+                pass
+        return jsonify({"success": True, "message": "All database tables cleared cleanly."})
+    except Exception as e:
+        return jsonify({"success": False, "message": str(e)}), 500
         return jsonify({"success": False, "error": str(e)}), 500
 
 @app.route("/api/db/summary", methods=["GET"])

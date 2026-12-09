@@ -285,6 +285,11 @@
           <span class="material-symbols-outlined">mic</span>
           <span>Microphone Test</span>
         </a>
+        <a class="flex items-center gap-space-sm text-amber-300 hover:bg-amber-500/10 rounded-lg px-space-md py-space-sm font-medium transition-colors text-label-md font-label-md cursor-pointer"
+          onclick="adminResetDatabase()">
+          <span class="material-symbols-outlined">delete_sweep</span>
+          <span>Reset Database</span>
+        </a>
         <a class="flex items-center gap-space-sm text-error hover:bg-error-container/20 rounded-lg px-space-md py-space-sm font-medium transition-colors text-label-md font-label-md cursor-pointer"
           onclick="facultySignOut()">
           <span class="material-symbols-outlined">logout</span>
@@ -1633,6 +1638,28 @@
         loadRebindTickets();
       } catch (e) {
         showToast('Failed to update re-binding ticket.', 'error', 'Network Error');
+      }
+    }
+
+    async function adminResetDatabase() {
+      const adminKey = prompt('Enter Admin Key (SONIC_ADMIN_KEY) to clear all database tables:');
+      if (!adminKey) return;
+      if (!confirm('This will permanently delete all students, faculty, sessions, and attendance records. Continue?')) return;
+      try {
+        const res = await fetch('/api/admin/db/reset', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ admin_key: adminKey })
+        });
+        const data = await res.json();
+        showToast(data.message || 'Done', res.ok ? 'success' : 'error', 'Database Reset');
+        if (res.ok) {
+          localStorage.removeItem('current_faculty');
+          localStorage.removeItem('current_student');
+          setTimeout(() => { window.location.href = '/'; }, 900);
+        }
+      } catch (e) {
+        showToast('Failed to reset database.', 'error', 'Network Error');
       }
     }
 
