@@ -23,6 +23,17 @@ import xlsxwriter
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE_DIR, "sonicattend.db")
 EXCEL_PATH = os.path.join(BASE_DIR, "SonicAttend_Attendance_Master.xlsx")
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = "postgresql://" + DATABASE_URL[len("postgres://"):]
+USE_POSTGRES = bool(DATABASE_URL)
+
+try:
+    import psycopg2
+    from psycopg2.extras import RealDictCursor
+except ImportError:
+    psycopg2 = None
+    RealDictCursor = None
 
 TEST_MODE = os.environ.get("SONIC_TEST_MODE", "0") == "1"
 ALLOW_DB_VIEW = os.environ.get("SONIC_ALLOW_DB_VIEW", "0") == "1"
@@ -165,8 +176,15 @@ def is_valid_email(email: str) -> bool:
     return bool(local and "." in domain and not domain.startswith(".") and not domain.endswith("."))
 
 def ensure_column(cursor, table: str, column: str, definition: str):
-    cursor.execute(f"PRAGMA table_info({table})")
-    cols = {row[1] for row in cursor.fetchall()}
+    if USE_POSTGRES:
+        cursor.execute(
+            "SELECT column_name FROM information_schema.columns WHERE table_name = ?",
+            (table,)
+        )
+        cols = {row["column_name"] for row in cursor.fetchall()}
+    else:
+        cursor.execute(f"PRAGMA table_info({table})")
+        cols = {row[1] for row in cursor.fetchall()}
     if column not in cols:
         cursor.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
 
@@ -307,9 +325,71 @@ def verify_google_id_token(credential: str):
 
 # db setup
 
+def _translate_sql_for_pg(sql: str) -> str:
+    s = sql.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "SERIAL PRIMARY KEY")
+    s = s.replace("strftime('%Y-%m', created_at)", "to_char(created_at, 'YYYY-MM')")
+    s = s.replace("strftime('%Y-%m', cs.created_at)", "to_char(cs.created_at, 'YYYY-MM')")
+    if "INSERT OR IGNORE INTO" in s:
+        s = s.replace("INSERT OR IGNORE INTO", "INSERT INTO") + " ON CONFLICT DO NOTHING"
+    if "INSERT OR REPLACE INTO courses" in s:
+        s = s.replace("INSERT OR REPLACE INTO courses", "INSERT INTO courses") + (
+            " ON CONFLICT (course_code) DO UPDATE SET "
+            "course_name = EXCLUDED.course_name, faculty_name = EXCLUDED.faculty_name, "
+            "faculty_id = EXCLUDED.faculty_id, room_no = EXCLUDED.room_no, credits = EXCLUDED.credits"
+        )
+    return s.replace("?", "%s")
+
+class _PgCursor:
+    def __init__(self, cur):
+        self._cur = cur
+        self.lastrowid = None
+
+    def execute(self, sql: str, params=()):
+        pg_sql = _translate_sql_for_pg(sql)
+        upper = pg_sql.strip().upper()
+        needs_returning = upper.startswith("INSERT INTO DEVICE_REBINDING_TICKETS") and "RETURNING" not in upper
+        if needs_returning:
+            pg_sql = pg_sql.rstrip().rstrip(";") + " RETURNING ticket_id"
+        self._cur.execute(pg_sql, params or ())
+        if needs_returning:
+            row = self._cur.fetchone()
+            self.lastrowid = row["ticket_id"] if row else None
+        return self
+
+    def fetchone(self):
+        return self._cur.fetchone()
+
+    def fetchall(self):
+        return self._cur.fetchall()
+
+    def __getattr__(self, name):
+        return getattr(self._cur, name)
+
+class _PgConnection:
+    def __init__(self, conn):
+        self._conn = conn
+
+    def cursor(self):
+        return _PgCursor(self._conn.cursor(cursor_factory=RealDictCursor))
+
+    def commit(self):
+        self._conn.commit()
+
+    def close(self):
+        self._conn.close()
+
 def get_db():
-    conn = sqlite3.connect(DB_PATH)
+    if USE_POSTGRES:
+        if psycopg2 is None:
+            raise RuntimeError("psycopg2-binary is required when DATABASE_URL is set.")
+        return _PgConnection(psycopg2.connect(DATABASE_URL))
+    conn = sqlite3.connect(DB_PATH, timeout=30.0)
     conn.row_factory = sqlite3.Row
+    try:
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA busy_timeout=30000")
+    except Exception:
+        pass
     return conn
 
 def hash_password(password: str) -> str:
@@ -1362,8 +1442,8 @@ def faculty_login():
     cursor.execute("""
         SELECT * FROM faculty 
         WHERE LOWER(email) = ?
-           OR faculty_id = ? OR mobile = ? 
-           OR REPLACE(faculty_id, '-', '') = ? 
+           OR LOWER(faculty_id) = LOWER(?) OR mobile = ? 
+           OR REPLACE(LOWER(faculty_id), '-', '') = LOWER(?) 
            OR REPLACE(mobile, '-', '') = ?
     """, (normalize_email(identifier), identifier, identifier, clean_id, clean_id))
     faculty = cursor.fetchone()
