@@ -332,13 +332,18 @@ function showToast(message, type = 'info', title = '') {
             </div>
           </div>
 
-          <div class="pt-1">
+          <div class="pt-1 space-y-2.5">
             <button
               class="w-full relative group py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm flex items-center justify-center gap-2 shadow-sm active:scale-[0.99] transition-all"
               type="submit">
               <span class="material-symbols-outlined text-[20px]">login</span>
               <span>Sign In</span>
               <span class="material-symbols-outlined text-[18px] ml-0.5 group-hover:translate-x-1 transition-transform duration-300">arrow_forward</span>
+            </button>
+            <button id="btn-fingerprint-login" type="button"
+              class="w-full py-2.5 px-4 rounded-xl bg-surface-container-highest/60 hover:bg-surface-container-highest border border-secondary/40 text-secondary font-semibold text-xs flex items-center justify-center gap-2 active:scale-[0.99] transition-all cursor-pointer">
+              <span class="material-symbols-outlined text-[19px]">fingerprint</span>
+              <span>Sign In with Fingerprint</span>
             </button>
           </div>
 
@@ -494,6 +499,20 @@ function showToast(message, type = 'info', title = '') {
               <input
                 class="w-full pl-10 pr-3.5 py-2 rounded-xl bg-surface-container-highest/40 border border-outline-variant/40 text-on-surface placeholder:text-on-surface-variant/50 text-body-sm font-body-sm tracking-widest focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary/40 transition-all shadow-inner"
                 id="regPassword" autocomplete="new-password" placeholder="Create password" required="" type="password" />
+            </div>
+          </div>
+
+          <div id="reg-fingerprint-box" class="p-3 rounded-xl bg-surface-container-highest/40 border border-secondary/30 flex items-start gap-3">
+            <span class="material-symbols-outlined text-[22px] text-secondary mt-0.5">fingerprint</span>
+            <div class="flex-1 min-w-0">
+              <label class="flex items-center justify-between gap-2 cursor-pointer">
+                <span class="text-xs font-bold text-on-surface">Bind Phone Fingerprint (Anti-Proxy)</span>
+                <input id="regEnableFingerprint" type="checkbox" checked
+                  class="w-4 h-4 accent-emerald-500 rounded cursor-pointer" />
+              </label>
+              <p id="reg-fingerprint-status" class="text-[11px] text-on-surface-variant mt-0.5">
+                After clicking Register, scan your phone fingerprint so only you can login &amp; mark attendance.
+              </p>
             </div>
           </div>
 
@@ -724,7 +743,18 @@ function showToast(message, type = 'info', title = '') {
           if (res.ok && data.success) {
             saveStudentSession(data.student);
             showToast(data.email_queued ? `Account created! Confirmation email sent to ${email}.` : (data.message || `Account bound to ${email}.`), 'success', 'Registered');
-            setTimeout(() => { window.location.href = getPostAuthRedirect(); }, 1100);
+            const wantBio = document.getElementById('regEnableFingerprint')?.checked;
+            if (wantBio && await SonicDevice.isBiometricSupported()) {
+              showToast('Touch your phone fingerprint sensor now to bind biometric lock.', 'info', 'Scan Fingerprint');
+              const bio = await SonicDevice.enrollBiometric();
+              if (bio.ok) {
+                saveStudentSession({ ...data.student, biometric_enrolled: true });
+                showToast('Phone fingerprint bound! You can now sign in & mark attendance with your finger.', 'success', 'Fingerprint Bound');
+              } else if (!bio.unsupported) {
+                showToast(bio.error || 'You can enroll fingerprint from the Attendance page.', 'info', 'Fingerprint Skipped');
+              }
+            }
+            setTimeout(() => { window.location.href = getPostAuthRedirect(); }, 900);
           } else {
             showToast(data.message || 'Registration failed. Please check the entered details.', 'error', 'Registration Failed');
           }
@@ -747,6 +777,36 @@ function showToast(message, type = 'info', title = '') {
           }
         }
       } catch (e) {}
+
+      SonicDevice.isBiometricSupported().then((ok) => {
+        const cb = document.getElementById('regEnableFingerprint');
+        const st = document.getElementById('reg-fingerprint-status');
+        if (!ok && cb && st) {
+          cb.checked = false;
+          cb.disabled = true;
+          st.textContent = 'Phone fingerprint requires HTTPS (or localhost) + screen lock/fingerprint on this device.';
+        }
+      });
+
+      const btnFpLogin = document.getElementById('btn-fingerprint-login');
+      if (btnFpLogin) {
+        btnFpLogin.addEventListener('click', async () => {
+          const identifier = (document.getElementById('loginIdentifier')?.value || '').trim();
+          btnFpLogin.disabled = true;
+          const res = await SonicDevice.loginWithBiometric(identifier);
+          btnFpLogin.disabled = false;
+          if (res.ok && res.student) {
+            saveStudentSession(res.student);
+            showToast(res.message || 'Fingerprint verified! Signing in...', 'success', 'Biometric Sign-In');
+            setTimeout(() => { window.location.href = getPostAuthRedirect(); }, 600);
+          } else if (res.error_code === 'device_mismatch') {
+            showMismatchPanel(res, '');
+            showToast(res.error || 'Device mismatch.', 'error', 'Device Locked');
+          } else {
+            showToast(res.error || 'Fingerprint login failed.', 'error', 'Fingerprint Login');
+          }
+        });
+      }
 
       SonicDevice.initGoogleButton(
         'google-student-login-btn',

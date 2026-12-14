@@ -258,6 +258,16 @@
         </div>
       </div>
 
+      <div id="biometric-lock-bar" class="flex items-center justify-between gap-2 py-2 px-3 rounded-xl bg-surface-container border border-outline-variant/30 text-xs">
+        <div class="flex items-center gap-2">
+          <span id="bio-status-icon" class="material-symbols-outlined text-[18px] text-amber-400">fingerprint</span>
+          <span id="bio-status-text" class="font-mono text-on-surface-variant">Checking phone fingerprint lock...</span>
+        </div>
+        <button id="btn-enroll-bio" type="button" onclick="handleEnrollFingerprint()" class="hidden px-2.5 py-1 rounded-lg bg-secondary-container/30 border border-secondary/50 text-secondary font-bold text-[11px] cursor-pointer hover:bg-secondary-container/50 transition-all">
+          Enable Fingerprint
+        </button>
+      </div>
+
       <div id="stu-vtu-badge" class="text-[11px] font-mono text-center py-1.5 px-3 rounded-lg bg-surface-container border border-outline-variant/30 text-on-surface-variant">
         Set your USN to view subject-wise attendance &amp; monthly average.
       </div>
@@ -305,6 +315,8 @@
     let isMarked = false;
     let isClassActive = false;
     let recentDecodedFrames = [];
+    let verifiedBiometricToken = null;
+    let verifiedBiometricAt = 0;
 
     async function getHardwareDeviceId() {
       if (window.SonicDevice) return await SonicDevice.getDeviceId();
@@ -420,6 +432,25 @@
       }
 
       const msgBox = document.getElementById('detection-msg-box');
+      if (currentStudent.biometric_enrolled && window.SonicDevice && await SonicDevice.isBiometricSupported()) {
+        if (msgBox) {
+          msgBox.className = 'p-3 rounded-lg bg-amber-950/80 border border-amber-400/50 text-xs font-mono text-center text-amber-200';
+          msgBox.innerHTML = '🔒 <strong>Fingerprint Required:</strong> Touch your phone fingerprint sensor to verify it is you...';
+        }
+        const bio = await SonicDevice.verifyBiometric();
+        if (!bio.ok) {
+          if (msgBox) {
+            msgBox.className = 'p-3 rounded-lg bg-rose-950/80 border border-rose-400/50 text-xs font-mono text-center text-rose-200';
+            msgBox.innerHTML = `🔒 ${bio.error || 'Fingerprint verification failed. Acoustic attendance blocked.'}`;
+          }
+          showToast(bio.error || 'Fingerprint verification required.', 'error', 'Identity Not Verified');
+          return;
+        }
+        verifiedBiometricToken = bio.biometric_token;
+        verifiedBiometricAt = Date.now();
+        showToast('Fingerprint verified! Listening for lecture sound...', 'success', 'Identity Verified');
+      }
+
       if (msgBox) {
         msgBox.className = 'p-3 rounded-lg bg-sky-950/80 border border-sky-400/50 text-xs font-mono text-center text-sky-200';
         msgBox.innerHTML = '🔄 Checking active lecture broadcast from server...';
@@ -743,13 +774,46 @@
           payload.token = manualToken;
         }
 
-        const res = await fetch('/api/attendance/mark', {
+        if (student.biometric_enrolled && window.SonicDevice && await SonicDevice.isBiometricSupported()) {
+          if (verifiedBiometricToken && (Date.now() - verifiedBiometricAt) < 100000) {
+            payload.biometric_token = verifiedBiometricToken;
+            verifiedBiometricToken = null;
+          } else {
+            if (btnLabel) btnLabel.textContent = 'VERIFY FINGERPRINT...';
+            const bio = await SonicDevice.verifyBiometric();
+            if (!bio.ok) {
+              if (syncBtn) syncBtn.classList.remove('scale-95');
+              if (btnLabel) btnLabel.textContent = 'TAP TO SYNC';
+              if (msgBox) {
+                msgBox.className = 'p-3 rounded-lg bg-rose-950/80 border border-rose-400/50 text-xs font-mono text-center text-rose-200';
+                msgBox.innerHTML = `🔒 ${bio.error || 'Fingerprint verification required.'}`;
+              }
+              showToast(bio.error || 'Fingerprint verification required.', 'error', 'Biometric Required');
+              return;
+            }
+            payload.biometric_token = bio.biometric_token;
+          }
+        }
+
+        let res = await fetch('/api/attendance/mark', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
 
-        const data = await res.json();
+        let data = await res.json();
+        if (res.status === 403 && data.error_code === 'biometric_required' && window.SonicDevice) {
+          const bioRetry = await SonicDevice.verifyBiometric();
+          if (bioRetry.ok) {
+            payload.biometric_token = bioRetry.biometric_token;
+            res = await fetch('/api/attendance/mark', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+            data = await res.json();
+          }
+        }
         if (syncBtn) syncBtn.classList.remove('scale-95');
 
         if (res.ok && data.success) {
@@ -966,6 +1030,48 @@
       }, 4000);
     }
 
+    async function refreshBiometricStatus() {
+      const iconEl = document.getElementById('bio-status-icon');
+      const textEl = document.getElementById('bio-status-text');
+      const btnEl = document.getElementById('btn-enroll-bio');
+      if (!iconEl || !textEl || !btnEl) return;
+
+      const stu = getSavedStudent();
+      const supported = window.SonicDevice ? await SonicDevice.isBiometricSupported() : false;
+      if (!supported) {
+        iconEl.className = 'material-symbols-outlined text-[18px] text-outline';
+        textEl.textContent = 'Phone fingerprint lock requires HTTPS + device biometrics';
+        btnEl.classList.add('hidden');
+        return;
+      }
+      if (stu.biometric_enrolled) {
+        iconEl.className = 'material-symbols-outlined text-[18px] text-emerald-400';
+        textEl.textContent = 'Fingerprint Lock Active (anti-proxy enabled)';
+        btnEl.classList.add('hidden');
+      } else {
+        iconEl.className = 'material-symbols-outlined text-[18px] text-amber-400';
+        textEl.textContent = 'Fingerprint not bound yet — enable to block proxy attendance';
+        btnEl.classList.remove('hidden');
+      }
+    }
+
+    async function handleEnrollFingerprint() {
+      if (!window.SonicDevice) return;
+      const btnEl = document.getElementById('btn-enroll-bio');
+      if (btnEl) btnEl.disabled = true;
+      const res = await SonicDevice.enrollBiometric();
+      if (btnEl) btnEl.disabled = false;
+      if (res.ok) {
+        const stu = getSavedStudent();
+        stu.biometric_enrolled = true;
+        localStorage.setItem('current_student', JSON.stringify(stu));
+        showToast('Phone fingerprint bound! Attendance now requires your finger.', 'success', 'Fingerprint Locked');
+        await refreshBiometricStatus();
+      } else {
+        showToast(res.error || 'Could not enable fingerprint.', 'error', 'Fingerprint Setup');
+      }
+    }
+
     // Initialize on page load (verify authenticated student session + hardware binding + QR token auto-checkin)
     window.addEventListener('load', async () => {
       const qrToken = (new URLSearchParams(window.location.search).get('token') || '').replace(/^#/, '').trim();
@@ -997,6 +1103,7 @@
         }
       }
       renderStudentCard();
+      await refreshBiometricStatus();
       await syncActiveSession();
       loadStudentSummary();
       loadStudentHistory();

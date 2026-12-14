@@ -55,7 +55,10 @@ RESEND_FROM = os.environ.get("RESEND_FROM", "").strip() or (
 
 PUBLIC_FILES = {"logo.png", "sonic_codec.js", "device_bind.js", "theme.js", "favicon.ico"}
 
+from werkzeug.middleware.proxy_fix import ProxyFix
+
 app = Flask(__name__, static_folder=None)
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
 def is_email_delivery_configured() -> bool:
     return bool(RESEND_API_KEY or (SMTP_EMAIL and SMTP_PASSWORD))
@@ -287,7 +290,8 @@ def get_auth_user():
     cursor = conn.cursor()
     if role == "student":
         cursor.execute("""
-            SELECT usn, name, email, branch, semester, mobile, bound_device_id, device_name, auth_provider, created_at
+            SELECT usn, name, email, branch, semester, mobile, bound_device_id, device_name, auth_provider,
+                   webauthn_cred_id, webauthn_pub_key, webauthn_sign_count, created_at
             FROM students WHERE usn = ?
         """, (uid,))
         row = cursor.fetchone()
@@ -507,6 +511,9 @@ def init_db():
     ensure_column(cursor, "students", "email", "TEXT DEFAULT ''")
     ensure_column(cursor, "students", "auth_provider", "TEXT DEFAULT 'local'")
     ensure_column(cursor, "students", "google_sub", "TEXT DEFAULT ''")
+    ensure_column(cursor, "students", "webauthn_cred_id", "TEXT DEFAULT ''")
+    ensure_column(cursor, "students", "webauthn_pub_key", "TEXT DEFAULT ''")
+    ensure_column(cursor, "students", "webauthn_sign_count", "INTEGER DEFAULT 0")
     ensure_column(cursor, "faculty", "email", "TEXT DEFAULT ''")
     ensure_column(cursor, "faculty", "auth_provider", "TEXT DEFAULT 'local'")
     ensure_column(cursor, "faculty", "google_sub", "TEXT DEFAULT ''")
@@ -680,7 +687,7 @@ def db_summary():
     conn = get_db()
     cursor = conn.cursor()
     tables = ["students", "faculty", "courses", "class_sessions", "attendance_records", "device_rebinding_tickets"]
-    counts = {t: cursor.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in tables}
+    counts = {t: cursor.execute(f"SELECT COUNT(*) AS c FROM {t}").fetchone()["c"] for t in tables}
     cursor.execute("SELECT usn, name, branch, semester, mobile, bound_device_id, created_at FROM students ORDER BY created_at DESC")
     students = [dict(r) for r in cursor.fetchall()]
     cursor.execute("SELECT record_id, session_id, usn, student_name, subject_code, timestamp, status, device_id FROM attendance_records ORDER BY record_id DESC LIMIT 50")
@@ -721,11 +728,15 @@ def auth_me():
     auth = get_auth_user()
     if not auth:
         return jsonify({"success": False, "authenticated": False, "message": "Not signed in."}), 401
+    user_payload = dict(auth["user"])
+    if auth["role"] == "student":
+        user_payload["biometric_enrolled"] = bool(user_payload.get("webauthn_cred_id"))
+        user_payload.pop("webauthn_pub_key", None)
     return jsonify({
         "success": True,
         "authenticated": True,
         "role": auth["role"],
-        "user": auth["user"]
+        "user": user_payload
     })
 
 @app.route("/api/auth/logout", methods=["POST"])
@@ -733,6 +744,495 @@ def auth_logout():
     resp = jsonify({"success": True, "message": "Signed out successfully."})
     resp.set_cookie(AUTH_COOKIE_NAME, "", max_age=0, httponly=True, samesite="Lax", path="/")
     return resp
+
+# webauthn biometric passkey helpers & endpoints
+
+WEBAUTHN_CHALLENGE_COOKIE = "sonic_webauthn_ch"
+
+def _b64url_encode(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+def _b64url_decode(val: str) -> bytes:
+    s = str(val or "").strip()
+    pad = "=" * ((4 - (len(s) % 4)) % 4)
+    return base64.urlsafe_b64decode(s + pad)
+
+def _cbor_read(buf: bytes, idx: int = 0):
+    if idx >= len(buf):
+        raise ValueError("Unexpected end of CBOR data")
+    initial = buf[idx]
+    idx += 1
+    major = initial >> 5
+    addl = initial & 0x1F
+
+    def read_uint(a, pos):
+        if a < 24:
+            return a, pos
+        if a == 24:
+            return buf[pos], pos + 1
+        if a == 25:
+            return int.from_bytes(buf[pos:pos + 2], "big"), pos + 2
+        if a == 26:
+            return int.from_bytes(buf[pos:pos + 4], "big"), pos + 4
+        if a == 27:
+            return int.from_bytes(buf[pos:pos + 8], "big"), pos + 8
+        raise ValueError(f"Unsupported CBOR length info: {a}")
+
+    if major == 0:
+        return read_uint(addl, idx)
+    if major == 1:
+        val, idx = read_uint(addl, idx)
+        return -1 - val, idx
+    if major == 2:
+        length, idx = read_uint(addl, idx)
+        return buf[idx:idx + length], idx + length
+    if major == 3:
+        length, idx = read_uint(addl, idx)
+        return buf[idx:idx + length].decode("utf-8", errors="replace"), idx + length
+    if major == 4:
+        length, idx = read_uint(addl, idx)
+        arr = []
+        for _ in range(length):
+            item, idx = _cbor_read(buf, idx)
+            arr.append(item)
+        return arr, idx
+    if major == 5:
+        length, idx = read_uint(addl, idx)
+        mp = {}
+        for _ in range(length):
+            k, idx = _cbor_read(buf, idx)
+            v, idx = _cbor_read(buf, idx)
+            mp[k] = v
+        return mp, idx
+    if major == 6:
+        _, idx = read_uint(addl, idx)
+        return _cbor_read(buf, idx)
+    if major == 7:
+        if addl == 20:
+            return False, idx
+        if addl == 21:
+            return True, idx
+        if addl in (22, 23):
+            return None, idx
+        raise ValueError(f"Unsupported CBOR simple value: {addl}")
+    raise ValueError(f"Unsupported CBOR major type: {major}")
+
+def _cose_to_pem(cose: dict) -> str:
+    from cryptography.hazmat.primitives.asymmetric import ec, rsa
+    from cryptography.hazmat.primitives import serialization
+
+    kty = cose.get(1)
+    if kty == 2:  # EC2 (P-256)
+        crv = cose.get(-1)
+        if crv != 1:
+            raise ValueError("Only P-256 EC2 keys are supported.")
+        x = int.from_bytes(cose[-2], "big")
+        y = int.from_bytes(cose[-3], "big")
+        pub = ec.EllipticCurvePublicNumbers(x, y, ec.SECP256R1()).public_key()
+    elif kty == 3:  # RSA (RS256)
+        n = int.from_bytes(cose[-1], "big")
+        e = int.from_bytes(cose[-2], "big")
+        pub = rsa.RSAPublicNumbers(e, n).public_key()
+    else:
+        raise ValueError(f"Unsupported COSE key type: {kty}")
+    return pub.public_bytes(
+        serialization.Encoding.PEM,
+        serialization.PublicFormat.SubjectPublicKeyInfo
+    ).decode("ascii")
+
+def _verify_webauthn_signature(pem_str: str, auth_data: bytes, client_data_bytes: bytes, signature: bytes):
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec, rsa, padding
+
+    pub = serialization.load_pem_public_key(pem_str.encode("ascii"))
+    signed_data = auth_data + hashlib.sha256(client_data_bytes).digest()
+    if isinstance(pub, ec.EllipticCurvePublicKey):
+        pub.verify(signature, signed_data, ec.ECDSA(hashes.SHA256()))
+    elif isinstance(pub, rsa.RSAPublicKey):
+        pub.verify(signature, signed_data, padding.PKCS1v15(), hashes.SHA256())
+    else:
+        raise ValueError("Unsupported public key type.")
+
+def _get_rp_id() -> str:
+    host = (request.host or "localhost").split(":")[0].strip().lower()
+    return host or "localhost"
+
+def _sign_webauthn_payload(payload: dict) -> str:
+    raw = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+    b64 = _b64url_encode(raw)
+    sig = hmac.new(AUTH_SECRET.encode("utf-8"), b64.encode("ascii"), hashlib.sha256).hexdigest()
+    return f"{b64}.{sig}"
+
+def _verify_webauthn_payload(token: str) -> dict:
+    if not token or "." not in token:
+        return {}
+    b64, sig = token.split(".", 1)
+    expected = hmac.new(AUTH_SECRET.encode("utf-8"), b64.encode("ascii"), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(sig, expected):
+        return {}
+    try:
+        payload = json.loads(_b64url_decode(b64).decode("utf-8"))
+        if int(payload.get("exp", 0)) < int(time.time()):
+            return {}
+        return payload
+    except Exception:
+        return {}
+
+def _verify_biometric_token(token: str, usn: str, bound_device_id: str) -> bool:
+    payload = _verify_webauthn_payload(token)
+    if not payload or payload.get("kind") != "bio_proof":
+        return False
+    if payload.get("usn") != usn:
+        return False
+    return is_same_bound_device(bound_device_id, payload.get("dev", ""))
+
+@app.route("/api/webauthn/register/options", methods=["POST"])
+def webauthn_register_options():
+    auth = get_auth_user()
+    if not auth or auth["role"] != "student":
+        return jsonify({"success": False, "error": "Sign in as a student first to enroll fingerprint."}), 401
+    stu = auth["user"]
+    rp_id = _get_rp_id()
+    challenge_b64 = _b64url_encode(os.urandom(32))
+    exclude = []
+    if stu.get("webauthn_cred_id"):
+        exclude.append({
+            "type": "public-key",
+            "id": stu["webauthn_cred_id"],
+            "transports": ["internal"]
+        })
+
+    options = {
+        "challenge": challenge_b64,
+        "rp": {"id": rp_id, "name": "SonicAttend"},
+        "user": {
+            "id": _b64url_encode(stu["usn"].encode("utf-8")),
+            "name": stu.get("email") or stu["usn"],
+            "displayName": stu.get("name") or stu["usn"]
+        },
+        "pubKeyCredParams": [
+            {"type": "public-key", "alg": -7},
+            {"type": "public-key", "alg": -257}
+        ],
+        "excludeCredentials": exclude,
+        "authenticatorSelection": {
+            "authenticatorAttachment": "platform",
+            "residentKey": "preferred",
+            "userVerification": "required"
+        },
+        "timeout": 60000,
+        "attestation": "none"
+    }
+    ch_cookie = _sign_webauthn_payload({
+        "kind": "register",
+        "challenge": challenge_b64,
+        "usn": stu["usn"],
+        "rp_id": rp_id,
+        "exp": int(time.time()) + 180
+    })
+    resp = jsonify(options)
+    resp.set_cookie(WEBAUTHN_CHALLENGE_COOKIE, ch_cookie, max_age=180, httponly=True, samesite="Lax", path="/")
+    return resp
+
+@app.route("/api/webauthn/register/verify", methods=["POST"])
+def webauthn_register_verify():
+    auth = get_auth_user()
+    if not auth or auth["role"] != "student":
+        return jsonify({"success": False, "error": "Student authentication required."}), 401
+    stu = auth["user"]
+    ch_data = _verify_webauthn_payload(request.cookies.get(WEBAUTHN_CHALLENGE_COOKIE, ""))
+    if not ch_data or ch_data.get("kind") != "register" or ch_data.get("usn") != stu["usn"]:
+        return jsonify({"success": False, "error": "Biometric registration session expired. Please retry."}), 400
+
+    body = request.get_json() or {}
+    resp_obj = body.get("response") or {}
+    try:
+        client_bytes = _b64url_decode(resp_obj.get("clientDataJSON", ""))
+        client_data = json.loads(client_bytes.decode("utf-8"))
+        if client_data.get("type") != "webauthn.create":
+            raise ValueError("Invalid WebAuthn ceremony type.")
+        if client_data.get("challenge") != ch_data["challenge"]:
+            raise ValueError("Challenge mismatch.")
+
+        att_obj, _ = _cbor_read(_b64url_decode(resp_obj.get("attestationObject", "")))
+        auth_data = att_obj["authData"]
+        rp_id = ch_data["rp_id"]
+        if auth_data[:32] != hashlib.sha256(rp_id.encode("utf-8")).digest():
+            raise ValueError("RP ID hash mismatch.")
+        flags = auth_data[32]
+        if not (flags & 0x01) or not (flags & 0x04):
+            raise ValueError("Biometric user verification (fingerprint/PIN) is required.")
+        if not (flags & 0x40):
+            raise ValueError("Attested credential data missing.")
+        sign_count = int.from_bytes(auth_data[33:37], "big")
+        cred_id_len = int.from_bytes(auth_data[53:55], "big")
+        cred_id_bytes = auth_data[55:55 + cred_id_len]
+        cose_key, _ = _cbor_read(auth_data[55 + cred_id_len:])
+        pub_pem = _cose_to_pem(cose_key)
+        cred_id_b64 = _b64url_encode(cred_id_bytes)
+    except Exception as exc:
+        return jsonify({"success": False, "error": f"Biometric verification failed: {exc}"}), 400
+
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute(
+        "UPDATE students SET webauthn_cred_id = ?, webauthn_pub_key = ?, webauthn_sign_count = ? WHERE usn = ?",
+        (cred_id_b64, pub_pem, sign_count, stu["usn"])
+    )
+    conn.commit()
+    conn.close()
+
+    resp = jsonify({
+        "success": True,
+        "biometric_enrolled": True,
+        "message": f"Phone fingerprint passkey bound to {stu['usn']}."
+    })
+    resp.set_cookie(WEBAUTHN_CHALLENGE_COOKIE, "", max_age=0, httponly=True, samesite="Lax", path="/")
+    return resp
+
+@app.route("/api/webauthn/auth/options", methods=["POST"])
+def webauthn_auth_options():
+    auth = get_auth_user()
+    if not auth or auth["role"] != "student":
+        return jsonify({"success": False, "error": "Sign in as a student first."}), 401
+    stu = auth["user"]
+    cred_id = (stu.get("webauthn_cred_id") or "").strip()
+    if not cred_id:
+        return jsonify({
+            "success": False,
+            "error_code": "biometric_not_enrolled",
+            "error": "No fingerprint passkey enrolled for this student yet."
+        }), 404
+
+    rp_id = _get_rp_id()
+    challenge_b64 = _b64url_encode(os.urandom(32))
+    options = {
+        "challenge": challenge_b64,
+        "rpId": rp_id,
+        "allowCredentials": [{
+            "type": "public-key",
+            "id": cred_id,
+            "transports": ["internal"]
+        }],
+        "userVerification": "required",
+        "timeout": 60000
+    }
+    ch_cookie = _sign_webauthn_payload({
+        "kind": "auth",
+        "challenge": challenge_b64,
+        "usn": stu["usn"],
+        "rp_id": rp_id,
+        "exp": int(time.time()) + 180
+    })
+    resp = jsonify(options)
+    resp.set_cookie(WEBAUTHN_CHALLENGE_COOKIE, ch_cookie, max_age=180, httponly=True, samesite="Lax", path="/")
+    return resp
+
+@app.route("/api/webauthn/auth/verify", methods=["POST"])
+def webauthn_auth_verify():
+    auth = get_auth_user()
+    if not auth or auth["role"] != "student":
+        return jsonify({"success": False, "error": "Student authentication required."}), 401
+    stu = auth["user"]
+    ch_data = _verify_webauthn_payload(request.cookies.get(WEBAUTHN_CHALLENGE_COOKIE, ""))
+    if not ch_data or ch_data.get("kind") != "auth" or ch_data.get("usn") != stu["usn"]:
+        return jsonify({"success": False, "error": "Fingerprint challenge expired. Please try again."}), 400
+
+    body = request.get_json() or {}
+    cred_id = (body.get("id") or "").strip()
+    if not cred_id or cred_id != (stu.get("webauthn_cred_id") or "").strip():
+        return jsonify({"success": False, "error": "Fingerprint credential does not belong to this student."}), 404
+
+    resp_obj = body.get("response") or {}
+    try:
+        client_bytes = _b64url_decode(resp_obj.get("clientDataJSON", ""))
+        client_data = json.loads(client_bytes.decode("utf-8"))
+        if client_data.get("type") != "webauthn.get":
+            raise ValueError("Invalid WebAuthn assertion type.")
+        if client_data.get("challenge") != ch_data["challenge"]:
+            raise ValueError("Challenge mismatch.")
+
+        auth_data = _b64url_decode(resp_obj.get("authenticatorData", ""))
+        signature = _b64url_decode(resp_obj.get("signature", ""))
+        rp_id = ch_data["rp_id"]
+        if auth_data[:32] != hashlib.sha256(rp_id.encode("utf-8")).digest():
+            raise ValueError("RP ID hash mismatch.")
+        flags = auth_data[32]
+        if not (flags & 0x01) or not (flags & 0x04):
+            raise ValueError("Fingerprint/biometric verification flag missing.")
+        sign_count = int.from_bytes(auth_data[33:37], "big")
+        _verify_webauthn_signature(stu["webauthn_pub_key"], auth_data, client_bytes, signature)
+    except Exception as exc:
+        return jsonify({"success": False, "error": f"Fingerprint assertion rejected: {exc}"}), 403
+
+    if sign_count > 0:
+        conn = get_db()
+        cursor = conn.cursor()
+        cursor.execute("UPDATE students SET webauthn_sign_count = ? WHERE usn = ?", (sign_count, stu["usn"]))
+        conn.commit()
+        conn.close()
+
+    bio_token = _sign_webauthn_payload({
+        "kind": "bio_proof",
+        "usn": stu["usn"],
+        "dev": stu["bound_device_id"],
+        "exp": int(time.time()) + 120
+    })
+    resp = jsonify({
+        "success": True,
+        "biometric_token": bio_token,
+        "expires_in": 120,
+        "message": "Fingerprint verified."
+    })
+    resp.set_cookie(WEBAUTHN_CHALLENGE_COOKIE, "", max_age=0, httponly=True, samesite="Lax", path="/")
+    return resp
+
+@app.route("/api/webauthn/login/options", methods=["POST"])
+def webauthn_login_options():
+    data = request.get_json() or {}
+    identifier = (data.get("identifier") or data.get("email") or data.get("usn") or "").strip()
+    device_id = (data.get("device_id") or "").strip()
+    allow_credentials = []
+    target_usn = ""
+
+    if identifier:
+        conn = get_db()
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT usn, bound_device_id, webauthn_cred_id FROM students WHERE usn = ? OR LOWER(email) = ?",
+            (identifier.upper(), normalize_email(identifier))
+        )
+        stu = cursor.fetchone()
+        conn.close()
+        if not stu:
+            return jsonify({"success": False, "error": f"No student account found for '{identifier}'."}), 404
+        if not TEST_MODE and device_id and not is_same_bound_device(stu["bound_device_id"], device_id):
+            return jsonify({
+                "success": False,
+                "error_code": "device_mismatch",
+                "usn": stu["usn"],
+                "bound_device_id": stu["bound_device_id"],
+                "current_device_id": device_id,
+                "error": f"Device mismatch: USN {stu['usn']} is bound to {stu['bound_device_id']}, not {device_id}."
+            }), 403
+        cred_id = (stu["webauthn_cred_id"] or "").strip()
+        if not cred_id:
+            return jsonify({
+                "success": False,
+                "error_code": "biometric_not_enrolled",
+                "error": "No fingerprint enrolled for this account yet. Sign in with password first, then enable Fingerprint."
+            }), 404
+        target_usn = stu["usn"]
+        allow_credentials.append({
+            "type": "public-key",
+            "id": cred_id,
+            "transports": ["internal"]
+        })
+
+    rp_id = _get_rp_id()
+    challenge_b64 = _b64url_encode(os.urandom(32))
+    options = {
+        "challenge": challenge_b64,
+        "rpId": rp_id,
+        "allowCredentials": allow_credentials,
+        "userVerification": "required",
+        "timeout": 60000
+    }
+    ch_cookie = _sign_webauthn_payload({
+        "kind": "login",
+        "challenge": challenge_b64,
+        "usn": target_usn,
+        "rp_id": rp_id,
+        "exp": int(time.time()) + 180
+    })
+    resp = jsonify(options)
+    resp.set_cookie(WEBAUTHN_CHALLENGE_COOKIE, ch_cookie, max_age=180, httponly=True, samesite="Lax", path="/")
+    return resp
+
+@app.route("/api/webauthn/login/verify", methods=["POST"])
+def webauthn_login_verify():
+    ch_data = _verify_webauthn_payload(request.cookies.get(WEBAUTHN_CHALLENGE_COOKIE, ""))
+    if not ch_data or ch_data.get("kind") != "login":
+        return jsonify({"success": False, "error": "Fingerprint login session expired. Please try again."}), 400
+
+    body = request.get_json() or {}
+    cred_id = (body.get("id") or "").strip()
+    device_id = (body.get("device_id") or "").strip()
+    if not cred_id:
+        return jsonify({"success": False, "error": "Missing fingerprint credential ID."}), 400
+
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM students WHERE webauthn_cred_id = ?", (cred_id,))
+    stu = cursor.fetchone()
+    if not stu:
+        conn.close()
+        return jsonify({"success": False, "error": "Fingerprint not recognized on this server."}), 404
+
+    if ch_data.get("usn") and stu["usn"] != ch_data["usn"]:
+        conn.close()
+        return jsonify({"success": False, "error": "Fingerprint does not match the entered student account."}), 403
+
+    if not TEST_MODE and not is_same_bound_device(stu["bound_device_id"], device_id):
+        conn.close()
+        return jsonify({
+            "success": False,
+            "error_code": "device_mismatch",
+            "usn": stu["usn"],
+            "bound_device_id": stu["bound_device_id"],
+            "current_device_id": device_id or "UNKNOWN",
+            "error": f"Device mismatch: USN {stu['usn']} is bound to {stu['bound_device_id']}."
+        }), 403
+
+    resp_obj = body.get("response") or {}
+    try:
+        client_bytes = _b64url_decode(resp_obj.get("clientDataJSON", ""))
+        client_data = json.loads(client_bytes.decode("utf-8"))
+        if client_data.get("type") != "webauthn.get":
+            raise ValueError("Invalid WebAuthn assertion type.")
+        if client_data.get("challenge") != ch_data["challenge"]:
+            raise ValueError("Challenge mismatch.")
+
+        auth_data = _b64url_decode(resp_obj.get("authenticatorData", ""))
+        signature = _b64url_decode(resp_obj.get("signature", ""))
+        rp_id = ch_data["rp_id"]
+        if auth_data[:32] != hashlib.sha256(rp_id.encode("utf-8")).digest():
+            raise ValueError("RP ID hash mismatch.")
+        flags = auth_data[32]
+        if not (flags & 0x01) or not (flags & 0x04):
+            raise ValueError("Fingerprint/biometric verification flag missing.")
+        sign_count = int.from_bytes(auth_data[33:37], "big")
+        _verify_webauthn_signature(stu["webauthn_pub_key"], auth_data, client_bytes, signature)
+    except Exception as exc:
+        conn.close()
+        return jsonify({"success": False, "error": f"Fingerprint login rejected: {exc}"}), 403
+
+    if sign_count > 0:
+        cursor.execute("UPDATE students SET webauthn_sign_count = ? WHERE usn = ?", (sign_count, stu["usn"]))
+        conn.commit()
+    conn.close()
+
+    stu_obj = {
+        "usn": stu["usn"],
+        "name": stu["name"],
+        "email": stu["email"],
+        "branch": stu["branch"],
+        "semester": stu["semester"],
+        "mobile": stu["mobile"],
+        "bound_device_id": stu["bound_device_id"],
+        "device_name": stu["device_name"],
+        "auth_provider": stu["auth_provider"] or "local",
+        "biometric_enrolled": True
+    }
+    resp = jsonify({
+        "success": True,
+        "role": "student",
+        "student": stu_obj,
+        "message": f"Fingerprint verified! Welcome back, {stu['name']}."
+    })
+    resp.set_cookie(WEBAUTHN_CHALLENGE_COOKIE, "", max_age=0, httponly=True, samesite="Lax", path="/")
+    attach_device_cookie(resp, stu["bound_device_id"])
+    return attach_auth_cookie(resp, "student", stu["usn"], stu["email"] or "")
 
 @app.route("/api/auth/google", methods=["POST"])
 def auth_google():
@@ -1750,6 +2250,15 @@ def attendance_mark():
                 "message": f"Hardware Device Rejection: USN {usn} is bound to {student['bound_device_id']}, not {device_id or 'UNKNOWN'}. Proxy or unbound phone blocked."
             }), 403
         bound_device_id = student["bound_device_id"]
+        if (student["webauthn_cred_id"] or "").strip():
+            bio_token = (data.get("biometric_token") or "").strip()
+            if not _verify_biometric_token(bio_token, usn, bound_device_id):
+                conn.close()
+                return jsonify({
+                    "success": False,
+                    "error_code": "biometric_required",
+                    "message": "Fingerprint verification required on this phone to mark attendance."
+                }), 403
     else:
         bound_device_id = device_id or student["bound_device_id"] or "DEV-UNBOUND"
         if device_id and device_id != student["bound_device_id"]:
@@ -2142,15 +2651,15 @@ def analytics_monthly():
     """, (month,))
     sess_rows = cursor.fetchall()
     subjects = []
-    total_students = cursor.execute("SELECT COUNT(*) FROM students").fetchone()[0]
+    total_students = cursor.execute("SELECT COUNT(*) AS c FROM students").fetchone()["c"]
 
     for row in sess_rows:
         code = row["subject_code"]
         c_meta = courses.get(code, {})
         att_marks = cursor.execute("""
-        SELECT COUNT(*) FROM attendance_records
+        SELECT COUNT(*) AS c FROM attendance_records
         WHERE subject_code = ? AND status = 'PRESENT' AND substr(timestamp, 1, 7) = ?
-        """, (code, month)).fetchone()[0]
+        """, (code, month)).fetchone()["c"]
         held = row["held_count"] or 0
         avg_pct = round((att_marks / max(1, held * max(1, total_students))) * 100, 1) if (held > 0 and total_students > 0) else 0.0
         subjects.append({

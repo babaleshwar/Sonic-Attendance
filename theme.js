@@ -51,58 +51,58 @@
         color-scheme: light;
       }
 
-      /* Smooth Slow-Motion Transitions & Cross-Document Sliding */
+      /* Smooth Transitions & Cross-Document Sliding */
       @media (prefers-reduced-motion: no-preference) {
         @view-transition {
           navigation: auto;
         }
         ::view-transition-old(root) {
-          animation: 480ms cubic-bezier(0.22, 1, 0.36, 1) both sa-vt-out;
+          animation: 300ms cubic-bezier(0.22, 1, 0.36, 1) both sa-vt-out;
         }
         ::view-transition-new(root) {
-          animation: 560ms cubic-bezier(0.22, 1, 0.36, 1) both sa-vt-in;
+          animation: 340ms cubic-bezier(0.22, 1, 0.36, 1) both sa-vt-in;
         }
         .sa-fade-up {
-          animation: sa-fade-up 780ms cubic-bezier(0.22, 1, 0.36, 1) both;
+          animation: sa-fade-up 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
         }
-        .sa-delay-1 { animation-delay: 110ms; }
-        .sa-delay-2 { animation-delay: 220ms; }
-        .sa-delay-3 { animation-delay: 330ms; }
+        .sa-delay-1 { animation-delay: 50ms; }
+        .sa-delay-2 { animation-delay: 100ms; }
+        .sa-delay-3 { animation-delay: 150ms; }
         .sa-slide-in-right {
-          animation: sa-slide-right 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+          animation: sa-slide-right 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
         }
         .sa-slide-in-left {
-          animation: sa-slide-left 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+          animation: sa-slide-left 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
         }
         .sa-card {
-          transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1), border-color 320ms ease, box-shadow 380ms ease, background-color 380ms ease;
+          transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease, box-shadow 240ms ease, background-color 240ms ease;
         }
         .sa-card:hover {
-          transform: translateY(-2px);
+          transform: translateY(-3px);
         }
       }
 
       @keyframes sa-vt-out {
-        to { opacity: 0; transform: translateX(-18px); }
+        to { opacity: 0; transform: translateX(-24px); }
       }
       @keyframes sa-vt-in {
-        from { opacity: 0; transform: translateX(22px); }
+        from { opacity: 0; transform: translateX(28px); }
       }
       @keyframes sa-fade-up {
-        from { opacity: 0; transform: translateY(18px); }
+        from { opacity: 0; transform: translateY(24px); }
         to { opacity: 1; transform: translateY(0); }
       }
       @keyframes sa-slide-right {
-        from { opacity: 0; transform: translateX(22px); }
+        from { opacity: 0; transform: translateX(28px); }
         to { opacity: 1; transform: translateX(0); }
       }
       @keyframes sa-slide-left {
-        from { opacity: 0; transform: translateX(-22px); }
+        from { opacity: 0; transform: translateX(-28px); }
         to { opacity: 1; transform: translateX(0); }
       }
 
       body, header, aside, footer, main section, input, select, button, a {
-        transition: background-color 420ms ease, color 320ms ease, border-color 320ms ease;
+        transition: background-color 250ms ease, color 200ms ease, border-color 200ms ease;
       }
 
       /* Restrain loud decorative blur blobs so UI looks clean and intentional */
@@ -248,6 +248,60 @@
         transition: background-color 0.15s ease, border-color 0.15s ease;
         flex-shrink: 0;
       }
+      /* Slow-Motion Motion-Graphics Card Reveal & Progress Bar */
+      @media (prefers-reduced-motion: no-preference) {
+        .sa-scroll-reveal {
+          position: relative;
+          overflow: hidden;
+          opacity: 0;
+          transform: perspective(900px) translateY(46px) rotateX(6deg) scale(0.94);
+          filter: blur(5px);
+          transition:
+            opacity 1150ms cubic-bezier(0.16, 1, 0.3, 1),
+            transform 1150ms cubic-bezier(0.16, 1, 0.3, 1),
+            filter 1050ms cubic-bezier(0.16, 1, 0.3, 1);
+          will-change: opacity, transform, filter;
+        }
+        .sa-scroll-reveal.sa-from-top:not(.sa-in-view) {
+          transform: perspective(900px) translateY(-40px) rotateX(-6deg) scale(0.94);
+        }
+        .sa-scroll-reveal::after {
+          content: "";
+          position: absolute;
+          inset: 0;
+          pointer-events: none;
+          background: linear-gradient(115deg, transparent 25%, rgba(255, 255, 255, 0.08) 50%, transparent 75%);
+          transform: translateX(-120%);
+          opacity: 0;
+        }
+        .sa-scroll-reveal.sa-in-view {
+          opacity: 1;
+          transform: perspective(900px) translateY(0) rotateX(0deg) scale(1);
+          filter: blur(0);
+        }
+        .sa-scroll-reveal.sa-in-view::after {
+          animation: sa-mg-sheen 1350ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+          animation-delay: inherit;
+        }
+      }
+      @keyframes sa-mg-sheen {
+        0% { transform: translateX(-120%); opacity: 0; }
+        25% { opacity: 1; }
+        100% { transform: translateX(120%); opacity: 0; }
+      }
+      #sa-scroll-progress {
+        position: fixed;
+        top: 0;
+        left: 0;
+        height: 2.5px;
+        width: 0%;
+        z-index: 9999;
+        pointer-events: none;
+        background: linear-gradient(90deg, #f97316, #4edea3);
+        box-shadow: 0 0 10px rgba(78, 222, 163, 0.55);
+        transition: width 160ms ease-out;
+      }
+
       #sonic-theme-toggle:hover {
         border-color: rgba(78, 222, 163, 0.6);
       }
@@ -295,12 +349,77 @@
   injectThemeStyles();
   applyTheme();
 
+  function initScrollMotion() {
+    const reduced = global.matchMedia && global.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) return;
+
+    // 1. Top Scroll Progress Bar
+    let bar = document.getElementById("sa-scroll-progress");
+    if (!bar && document.body) {
+      bar = document.createElement("div");
+      bar.id = "sa-scroll-progress";
+      document.body.appendChild(bar);
+    }
+    const updateProgress = () => {
+      if (!bar) return;
+      const doc = document.documentElement;
+      const maxScroll = Math.max(1, doc.scrollHeight - global.innerHeight);
+      const pct = Math.min(100, Math.max(0, (global.scrollY / maxScroll) * 100));
+      bar.style.width = pct.toFixed(2) + "%";
+    };
+    global.addEventListener("scroll", updateProgress, { passive: true });
+    updateProgress();
+
+    // 2. Bidirectional Slow-Motion Motion-Graphics Card Reveal (replays on scroll up & down)
+    const rawTargets = Array.from(document.querySelectorAll("main section, main article, .sa-card, main .grid > div, footer"));
+    const targets = rawTargets.filter((el) => !el.closest(".hidden"));
+    if ("IntersectionObserver" in global && targets.length) {
+      let staggerBatch = 0;
+      let lastY = global.scrollY;
+      let scrollDir = "down";
+      global.addEventListener("scroll", () => {
+        const curY = global.scrollY;
+        scrollDir = curY >= lastY ? "down" : "up";
+        lastY = curY;
+      }, { passive: true });
+
+      const io = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            const delay = Math.min(staggerBatch * 120, 480);
+            staggerBatch += 1;
+            entry.target.style.transitionDelay = delay + "ms";
+            entry.target.classList.add("sa-in-view");
+          } else {
+            entry.target.style.transitionDelay = "0ms";
+            entry.target.classList.toggle("sa-from-top", scrollDir === "down");
+            entry.target.classList.remove("sa-in-view");
+          }
+        });
+        setTimeout(() => { staggerBatch = 0; }, 160);
+      }, { threshold: 0.06, rootMargin: "0px 0px -15px 0px" });
+
+      targets.forEach((el, idx) => {
+        const rect = el.getBoundingClientRect();
+        el.classList.add("sa-scroll-reveal");
+        if (rect.top < global.innerHeight * 0.92 && rect.bottom > 0) {
+          el.style.transitionDelay = Math.min(idx * 120, 480) + "ms";
+          setTimeout(() => {
+            requestAnimationFrame(() => el.classList.add("sa-in-view"));
+          }, 60);
+        }
+        io.observe(el);
+      });
+    }
+  }
+
   global.addEventListener("DOMContentLoaded", () => {
     applyTheme();
     const btn = document.getElementById("sonic-theme-toggle");
     if (btn) {
       btn.addEventListener("click", toggleTheme);
     }
+    initScrollMotion();
   });
 
   global.addEventListener("storage", (e) => {
