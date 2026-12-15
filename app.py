@@ -2557,7 +2557,7 @@ def sync_excel_workbook(out_stream=None, filter_subject=None, filter_month=None)
 
     # Held sessions grouped by (subject_code, faculty_id, month)
     sess_query = """
-    SELECT subject_code, subject_name, faculty_id, room_no,
+    SELECT subject_code, MAX(subject_name) as subject_name, faculty_id, MAX(room_no) as room_no,
            strftime('%Y-%m', created_at) as ym,
            COUNT(DISTINCT session_id) as held_count
     FROM class_sessions
@@ -2732,8 +2732,8 @@ def analytics_monthly():
     courses = {r["course_code"]: dict(r) for r in cursor.fetchall()}
 
     cursor.execute("""
-    SELECT cs.subject_code, cs.subject_name, cs.faculty_id,
-           COALESCE(f.name, cs.faculty_id, 'Subject Lecturer') as fac_name,
+    SELECT cs.subject_code, MAX(cs.subject_name) as subject_name, cs.faculty_id,
+           MAX(COALESCE(f.name, cs.faculty_id, 'Subject Lecturer')) as fac_name,
            COUNT(DISTINCT cs.session_id) as held_count
     FROM class_sessions cs
     LEFT JOIN faculty f ON cs.faculty_id = f.faculty_id

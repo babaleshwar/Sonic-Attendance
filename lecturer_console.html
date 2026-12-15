@@ -1391,6 +1391,22 @@
     }
 
     // backend sync
+    let _lastSyncedToken = null;
+    let _tokenExpiresAtMs = 0;
+
+    function updateSmoothCountdown() {
+      if (!isBroadcasting || !_tokenExpiresAtMs) return;
+      const timerDisplay = document.getElementById('lec-timer-display');
+      const circle = document.getElementById('lec-timer-circle');
+      const msLeft = Math.max(0, _tokenExpiresAtMs - Date.now());
+      const secsLeft = Math.min(15, Math.max(1, Math.ceil(msLeft / 1000)));
+      if (timerDisplay) timerDisplay.textContent = `${secsLeft}s`;
+      if (circle) {
+        const pct = Math.max(0, Math.min(1, msLeft / 15000));
+        circle.style.strokeDashoffset = Math.round(264 * (1 - pct));
+      }
+    }
+
     async function syncSession() {
       try {
         const res = await fetch('/api/session/active?role=faculty');
@@ -1403,17 +1419,19 @@
           if (tokenDisplay && data.session.current_token) {
             tokenDisplay.textContent = `#${data.session.current_token}`;
           }
-          if (timerDisplay) {
-            timerDisplay.textContent = `${data.session.seconds_left}s`;
+          const serverSecs = Number(data.session.seconds_left || 15);
+          const estExpiry = Date.now() + serverSecs * 1000;
+          if (data.session.current_token !== _lastSyncedToken || Math.abs(estExpiry - _tokenExpiresAtMs) > 1800) {
+            _lastSyncedToken = data.session.current_token;
+            _tokenExpiresAtMs = estExpiry;
           }
-          if (circle) {
-            const pct = data.session.seconds_left / 15;
-            circle.style.strokeDashoffset = Math.round(264 * (1 - pct));
-          }
+          updateSmoothCountdown();
           if (isQRModalOpen) {
             updateQRModalPayload(data.session);
           }
         } else {
+          _lastSyncedToken = null;
+          _tokenExpiresAtMs = 0;
           if (tokenDisplay) tokenDisplay.textContent = '#STANDBY';
           if (timerDisplay) timerDisplay.textContent = '--';
           if (circle) circle.style.strokeDashoffset = 264;
@@ -1472,6 +1490,7 @@
       syncSession();
       syncRoster();
       setInterval(syncSession, 1000);
+      setInterval(updateSmoothCountdown, 250);
       setInterval(syncRoster, 2500);
     });
 
