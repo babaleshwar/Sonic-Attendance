@@ -140,7 +140,11 @@
     class="bg-surface-container-low/95 docked full-width top-0 sticky z-50 shadow-sm backdrop-blur-md border-b border-outline-variant/60">
     <div class="flex justify-between items-center w-full px-4 sm:px-6 lg:px-8 max-w-full h-16 gap-3">
 
-      <div class="flex items-center gap-3 shrink-0">
+      <div class="flex items-center gap-2.5 shrink-0">
+        <button id="btn-sidebar-toggle" type="button" onclick="toggleSidebar()" title="Slide Sidebar Menu"
+          class="p-2 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant/60 text-on-surface flex items-center justify-center cursor-pointer transition-colors">
+          <span class="material-symbols-outlined text-[19px]">menu</span>
+        </button>
         <button id="sonic-theme-toggle" type="button" aria-label="Toggle day or night mode"></button>
         <a href="/" class="flex items-center gap-2.5 sm:gap-3 group" title="Return to SonicAttend Home">
           <img alt="SonicAttend Brand Logo"
@@ -218,8 +222,8 @@
     </div>
   </header>
   <div class="flex flex-1 w-full max-w-full relative">
-    <aside
-      class="hidden md:flex flex-col justify-between h-[calc(100vh-4rem)] sticky top-16 w-64 bg-surface-container-lowest dark:bg-surface-container-lowest border-r border-outline-variant dark:border-outline-variant p-space-md shrink-0">
+    <aside id="faculty-sidebar"
+      class="hidden md:flex flex-col justify-between h-[calc(100vh-4rem)] sticky top-16 w-64 bg-surface-container-lowest dark:bg-surface-container-lowest border-r border-outline-variant dark:border-outline-variant p-space-md shrink-0 transition-all duration-300 ease-out overflow-hidden">
 
       <div class="flex flex-col gap-space-lg">
 
@@ -293,37 +297,7 @@
       </div>
     </aside>
     <main
-      class="flex-1 min-w-0 p-space-md lg:p-space-lg flex flex-col gap-space-lg overflow-y-auto pb-44 sm:pb-36 relative z-10">
-
-      <section
-        class="bg-surface-container-low/90 backdrop-blur-md rounded-xl p-space-md border border-outline-variant/60 shadow-sm flex flex-col lg:flex-row justify-between items-start lg:items-center gap-space-md">
-        <div class="flex flex-col sm:flex-row items-start sm:items-center gap-space-md">
-          <div class="p-3 rounded-lg bg-surface-container border border-secondary/30 text-secondary">
-            <span class="material-symbols-outlined text-3xl">sensors</span>
-          </div>
-          <div>
-            <h1 id="header-course-title" class="text-headline-md font-headline-md text-on-surface font-bold">
-              Classroom Acoustic Session
-            </h1>
-            <p class="text-body-sm font-body-sm text-on-surface-variant mt-0.5">
-              Ultrasonic FSK attendance beacon • Student phones verify automatically in-room.
-            </p>
-          </div>
-        </div>
-
-        <div class="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-end">
-          <div class="relative flex items-center">
-            <span
-              class="material-symbols-outlined absolute left-2.5 text-secondary text-base pointer-events-none">menu_book</span>
-            <select id="active-course-select" onchange="onClassroomCourseChanged(this.value)"
-              class="pl-8 pr-8 py-2 rounded-lg bg-surface-container border border-outline-variant text-xs font-semibold text-on-surface focus:outline-none focus:border-secondary appearance-none cursor-pointer">
-              <option value="CLASS-01" selected>General Classroom Session</option>
-            </select>
-            <span
-              class="material-symbols-outlined absolute right-2 text-outline text-sm pointer-events-none">unfold_more</span>
-          </div>
-        </div>
-      </section>
+      class="flex-1 min-w-0 p-space-md lg:p-space-lg flex flex-col gap-space-lg overflow-y-auto pb-10 relative z-10">
 
       <section class="grid grid-cols-1 lg:grid-cols-12 gap-space-lg">
 
@@ -341,11 +315,17 @@
                   Live frequency spectrum and measured output signal
                 </p>
               </div>
-              <select id="sonic-band-select" class="px-3 py-1.5 rounded-lg bg-surface-container border border-outline-variant/60 text-on-surface text-xs font-mono font-bold focus:border-secondary focus:outline-none">
-                <option value="ultra" selected>Ultrasonic (17.5 - 19.3 kHz)</option>
-                <option value="near">Near-ultrasonic fallback (15.5 - 17.8 kHz)</option>
-                <option value="audible">Audible fallback (3.0 - 5.3 kHz)</option>
-              </select>
+              <div class="flex flex-wrap items-center gap-2">
+                <select id="active-course-select" onchange="onClassroomCourseChanged(this.value)"
+                  class="px-3 py-1.5 rounded-lg bg-surface-container border border-outline-variant/60 text-on-surface text-xs font-semibold focus:border-secondary focus:outline-none cursor-pointer">
+                  <option value="CLASS-01" selected>General Classroom Session</option>
+                </select>
+                <select id="sonic-band-select" class="px-3 py-1.5 rounded-lg bg-surface-container border border-outline-variant/60 text-on-surface text-xs font-mono font-bold focus:border-secondary focus:outline-none cursor-pointer">
+                  <option value="ultra" selected>Ultrasonic (17.5 - 19.3 kHz)</option>
+                  <option value="near">Near-ultrasonic fallback (15.5 - 17.8 kHz)</option>
+                  <option value="audible">Audible fallback (3.0 - 5.3 kHz)</option>
+                </select>
+              </div>
             </div>
 
             <div
@@ -444,11 +424,11 @@
         </div>
       </section>
 
-      <!-- Stats Cards -->
+      <!-- Stats Cards (Interactive) -->
       <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-md">
 
-        <div
-          class="bg-surface-container-low/80 backdrop-blur-md rounded-xl p-space-md border border-outline-variant/60 shadow-sm flex flex-col justify-between">
+        <div onclick="activateStatCard('all')" role="button" tabindex="0"
+          class="bg-surface-container-low/80 hover:border-primary/60 backdrop-blur-md rounded-xl p-space-md border border-outline-variant/60 shadow-sm flex flex-col justify-between cursor-pointer transition-all active:scale-[0.99]">
           <div class="flex justify-between items-start">
             <span class="text-label-md font-label-md text-on-surface-variant font-medium">Total Enrolled</span>
             <div class="w-8 h-8 rounded-lg bg-surface-container flex items-center justify-center text-primary">
@@ -458,16 +438,17 @@
           <div class="my-2">
             <div id="stat-total-count"
               class="text-headline-lg font-headline-lg text-on-surface font-extrabold tracking-tight">0</div>
-            <p id="stat-roster-sub" class="text-body-sm font-body-sm text-on-surface-variant mt-0.5">Registered Class Roster</p>
+            <p id="stat-roster-sub" class="text-body-sm font-body-sm text-on-surface-variant mt-0.5">Click to view all students</p>
           </div>
           <div
-            class="text-label-sm font-label-sm text-outline flex items-center gap-1 border-t border-outline-variant/40 pt-2 font-mono">
-            <span>Active Classroom Roster</span>
+            class="text-label-sm font-label-sm text-primary flex items-center justify-between border-t border-outline-variant/40 pt-2 font-mono">
+            <span>View Full Roster</span>
+            <span class="material-symbols-outlined text-xs">arrow_forward</span>
           </div>
         </div>
 
-        <div
-          class="bg-surface-container-low/80 backdrop-blur-md rounded-xl p-space-md border border-secondary/40 shadow-sm relative overflow-hidden flex flex-col justify-between">
+        <div onclick="activateStatCard('present')" role="button" tabindex="0"
+          class="bg-surface-container-low/80 hover:border-secondary backdrop-blur-md rounded-xl p-space-md border border-secondary/40 shadow-sm relative overflow-hidden flex flex-col justify-between cursor-pointer transition-all active:scale-[0.99]">
           <div class="absolute top-0 right-0 w-24 h-24 bg-secondary/10 rounded-full blur-xl pointer-events-none"></div>
           <div class="flex justify-between items-start">
             <span class="text-label-md font-label-md text-secondary font-semibold">Present Now</span>
@@ -486,12 +467,12 @@
           <div
             class="text-label-sm font-label-sm text-secondary flex items-center justify-between border-t border-outline-variant/40 pt-2 font-mono">
             <span id="stat-quorum-pct">Quorum: 0.0%</span>
-            <span class="text-[10px] text-outline">VTU Min: 75.0%</span>
+            <span>View Present →</span>
           </div>
         </div>
 
-        <div
-          class="bg-surface-container-low/80 backdrop-blur-md rounded-xl p-space-md border border-outline-variant/60 shadow-sm flex flex-col justify-between">
+        <div onclick="activateStatCard('pending')" role="button" tabindex="0"
+          class="bg-surface-container-low/80 hover:border-error/60 backdrop-blur-md rounded-xl p-space-md border border-outline-variant/60 shadow-sm flex flex-col justify-between cursor-pointer transition-all active:scale-[0.99]">
           <div class="flex justify-between items-start">
             <span class="text-label-md font-label-md text-on-surface-variant font-medium">Absent / Pending</span>
             <div class="w-8 h-8 rounded-lg bg-surface-container flex items-center justify-center text-error">
@@ -504,14 +485,15 @@
             <span class="text-body-sm font-body-sm text-outline">Pending sync</span>
           </div>
           <div
-            class="flex items-center justify-between border-t border-outline-variant/40 pt-2 text-label-sm font-label-sm">
+            class="flex items-center justify-between border-t border-outline-variant/40 pt-2 text-label-sm font-label-sm font-mono">
             <span id="stat-absent-pending" class="text-error/90 font-medium">0 pending</span>
+            <span class="text-error/80">View Pending →</span>
           </div>
         </div>
 
         <!-- REAL 4TH CARD: Ultrasound Acoustic Carrier -->
-        <div
-          class="bg-surface-container-low/80 backdrop-blur-md rounded-xl p-space-md border border-outline-variant/60 shadow-sm flex flex-col justify-between">
+        <div onclick="activateStatCard('sound')" role="button" tabindex="0"
+          class="bg-surface-container-low/80 hover:border-secondary backdrop-blur-md rounded-xl p-space-md border border-outline-variant/60 shadow-sm flex flex-col justify-between cursor-pointer transition-all active:scale-[0.99]">
           <div class="flex justify-between items-start">
             <span class="text-label-md font-label-md text-secondary font-semibold">Sound Frequency</span>
             <div class="w-8 h-8 rounded-lg bg-secondary-container/30 flex items-center justify-center text-secondary">
@@ -519,12 +501,13 @@
             </div>
           </div>
           <div class="my-2">
-            <div id="stat-freq-display" class="text-headline-lg font-headline-lg text-secondary font-extrabold tracking-tight">17.5–19.3 kHz</div>
+            <div id="stat-freq-display" class="text-headline-lg font-headline-lg text-secondary font-extrabold tracking-tight">17.5–19.5 kHz</div>
             <p id="stat-db-live" class="text-body-sm font-body-sm text-on-surface-variant mt-0.5">Standby (Ready)</p>
           </div>
           <div
-            class="text-label-sm font-label-sm text-outline flex items-center gap-1 border-t border-outline-variant/40 pt-2 font-mono">
-            <span>Ultrasonic FSK Channel</span>
+            class="text-label-sm font-label-sm text-outline flex items-center justify-between border-t border-outline-variant/40 pt-2 font-mono">
+            <span id="stat-frames-sent">0 Frames Sent</span>
+            <span class="text-secondary">Spectrum ↑</span>
           </div>
         </div>
       </section>
@@ -620,33 +603,6 @@
       </section>
     </main>
   </div>
-
-  <footer
-    class="fixed bottom-0 left-0 right-0 z-40 bg-surface-container-low/95 backdrop-blur-xl border-t border-outline-variant/60 px-4 sm:px-6 lg:px-8 py-2.5 shadow-[0_-8px_30px_rgba(0,0,0,0.65)]">
-    <div class="flex flex-col sm:flex-row justify-between items-center gap-2.5 max-w-full mx-auto w-full">
-
-      <div class="flex items-center gap-2 text-xs font-mono text-on-surface-variant">
-        <span class="w-2 h-2 rounded-full bg-secondary animate-pulse"></span>
-        <span class="text-on-surface font-semibold">SonicAttend Acoustic Protocol</span>
-        <span class="hidden sm:inline text-outline">• Inaudible 17.5–19.3 kHz Ultrasonic FSK Broadcast</span>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-2 justify-end">
-        <button onclick="window.location.href='/api/export/excel'"
-          class="px-3 py-1.5 rounded-lg bg-emerald-900/50 hover:bg-emerald-800/60 border border-secondary/50 text-secondary text-xs font-bold flex items-center gap-1.5 transition-colors active:scale-95 cursor-pointer"
-          title="Download formatted Excel workbook with Subject & Monthly Averages">
-          <span class="material-symbols-outlined text-sm">table_view</span>
-          <span>Export Excel (.xlsx)</span>
-        </button>
-
-        <button onclick="finalizeSession()"
-          class="px-4 py-1.5 rounded-lg bg-secondary text-on-secondary hover:bg-secondary-fixed text-xs font-bold flex items-center gap-1.5 shadow-md transition-all active:scale-95 cursor-pointer">
-          <span class="material-symbols-outlined text-base">task_alt</span>
-          <span>Stop &amp; Finalize Session</span>
-        </button>
-      </div>
-    </div>
-  </footer>
 
   <div id="emergency-qr-modal"
     class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/85 backdrop-blur-md p-4 animate-fade-in">
@@ -800,6 +756,80 @@
       };
     }
 
+    let framesSentCount = 0;
+
+    function toggleSidebar() {
+      const sb = document.getElementById('faculty-sidebar');
+      if (!sb) return;
+      const isDesktop = window.innerWidth >= 768;
+      if (isDesktop) {
+        const collapsed = sb.dataset.collapsed === '1';
+        if (collapsed) {
+          sb.style.width = '16rem';
+          sb.style.padding = '';
+          sb.style.opacity = '1';
+          sb.style.borderRightWidth = '';
+          sb.dataset.collapsed = '0';
+        } else {
+          sb.style.width = '0px';
+          sb.style.padding = '0px';
+          sb.style.opacity = '0';
+          sb.style.borderRightWidth = '0px';
+          sb.dataset.collapsed = '1';
+        }
+      } else {
+        sb.classList.toggle('hidden');
+        sb.classList.toggle('fixed');
+        sb.classList.toggle('inset-y-16');
+        sb.classList.toggle('left-0');
+        sb.classList.toggle('z-50');
+        sb.classList.toggle('flex');
+      }
+    }
+
+    function activateStatCard(mode) {
+      if (mode === 'sound') {
+        const cv = document.getElementById('fskVisualizerCanvas');
+        if (cv) cv.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        showToast(
+          isBroadcasting
+            ? `Active Ultrasonic Carrier • ${framesSentCount} frames transmitted • Peak ${(lastAcousticStats.peakHz / 1000 || 19.5).toFixed(1)} kHz`
+            : 'Click Start Broadcast to emit 17.5–19.5 kHz ultrasonic FSK frames.',
+          'info',
+          'Sound Frequency'
+        );
+        return;
+      }
+      const roster = document.getElementById('roster');
+      if (roster) roster.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const btnMap = {
+        all: 'btn-filter-all-roster',
+        present: 'btn-filter-verified',
+        pending: 'btn-filter-pending'
+      };
+      const btn = document.getElementById(btnMap[mode]);
+      if (btn) btn.click();
+    }
+
+    function playUltrasonicPeakPulse(freqHz = 19500, durationSec = 1.0) {
+      if (!audioCtx || !gainNode) return;
+      try {
+        const osc = audioCtx.createOscillator();
+        const env = audioCtx.createGain();
+        const now = audioCtx.currentTime;
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freqHz, now);
+        env.gain.setValueAtTime(0.0001, now);
+        env.gain.linearRampToValueAtTime(0.65, now + 0.04);
+        env.gain.setValueAtTime(0.65, now + Math.max(0.1, durationSec - 0.05));
+        env.gain.linearRampToValueAtTime(0.0001, now + durationSec);
+        osc.connect(env);
+        env.connect(gainNode);
+        osc.start(now);
+        osc.stop(now + durationSec);
+      } catch (e) { }
+    }
+
     async function playTokenFrame() {
       if (!isBroadcasting || !audioCtx || !gainNode) return;
       try {
@@ -819,6 +849,9 @@
         src.buffer = audioBuffer;
         src.connect(gainNode);
         src.start();
+        framesSentCount += 1;
+        const framesEl = document.getElementById('stat-frames-sent');
+        if (framesEl) framesEl.textContent = `${framesSentCount} Frames Sent`;
       } catch (e) {
         console.warn("playTokenFrame error:", e);
       }
@@ -866,6 +899,11 @@
       }
 
       if (tokenBroadcastInterval) clearInterval(tokenBroadcastInterval);
+      framesSentCount = 0;
+      const framesEl = document.getElementById('stat-frames-sent');
+      if (framesEl) framesEl.textContent = '0 Frames Sent';
+      // Emit 1-second 19.5 kHz ultrasonic peak pulse so spectrum visibly peaks at 19.5 kHz
+      playUltrasonicPeakPulse(19500, 1.0);
       playTokenFrame();
       tokenBroadcastInterval = setInterval(playTokenFrame, 950);
 
@@ -1217,9 +1255,10 @@
             }
           }
           if (statDbLive) {
+            const peakKhz = ((lastAcousticStats.peakHz || bandPeakHz) / 1000).toFixed(1);
             statDbLive.textContent = shownSnr > 1.5
-              ? `Live: ${shownPeak.toFixed(1)} dBFS (+${shownSnr.toFixed(1)} dB SNR)`
-              : `Measured: 0.0 dB SNR`;
+              ? `Peak: ${peakKhz} kHz • ${shownPeak.toFixed(1)} dBFS (+${shownSnr.toFixed(1)} dB SNR)`
+              : `Listening (${framesSentCount} frames)...`;
           }
 
           // 1. Draw Real-Time FFT Spectrum Bars (38 discrete frequency bands)
