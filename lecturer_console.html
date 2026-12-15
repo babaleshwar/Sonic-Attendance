@@ -280,11 +280,6 @@
       </div>
 
       <div class="flex flex-col gap-1.5 pt-space-md border-t border-outline-variant/50">
-        <a class="flex items-center gap-space-sm text-on-surface-variant hover:text-on-surface rounded-lg px-space-md py-space-sm font-medium hover:bg-surface-container transition-colors text-label-md font-label-md cursor-pointer"
-          onclick="toggleMicListener()">
-          <span class="material-symbols-outlined">mic</span>
-          <span>Microphone Test</span>
-        </a>
         <a class="flex items-center gap-space-sm text-amber-300 hover:bg-amber-500/10 rounded-lg px-space-md py-space-sm font-medium transition-colors text-label-md font-label-md cursor-pointer"
           onclick="adminResetDatabase()">
           <span class="material-symbols-outlined">delete_sweep</span>
@@ -365,7 +360,7 @@
                 </div>
                 <span id="fsk-snr-reading"
                   class="px-2.5 py-0.5 rounded bg-surface-container text-outline text-[11px] font-bold border border-outline-variant/40">
-                  SNR: 0.0 dB (Standby)
+                  Standby
                 </span>
               </div>
 
@@ -380,32 +375,17 @@
 
           <div
             class="flex flex-wrap items-center justify-between gap-space-md mt-space-sm pt-space-md border-t border-outline-variant/40">
-            <div class="flex items-center gap-2">
-              <button id="btn-pause-broadcast" onclick="toggleBroadcast()"
-                class="px-4 py-2 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-on-surface text-label-md font-label-md flex items-center gap-1.5 transition-colors cursor-pointer">
-                <span class="material-symbols-outlined text-base">pause_circle</span>
-                <span id="btn-pause-text">Pause Broadcast</span>
-              </button>
-              <button id="btn-toggle-mic" onclick="toggleMicListener()"
-                class="px-4 py-2 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-on-surface text-label-md font-label-md flex items-center gap-1.5 transition-colors cursor-pointer">
-                <span class="material-symbols-outlined text-base text-secondary">mic</span>
-                <span id="btn-mic-text">Listen to Room Mic</span>
-              </button>
-              <button id="btn-reset-roster" onclick="resetRosterSession()"
-                class="px-3.5 py-2 rounded-lg bg-error-container/20 hover:bg-error-container/40 border border-error/30 text-error text-label-md font-label-md flex items-center gap-1.5 transition-colors cursor-pointer"
-                title="Clear present records for new session">
-                <span class="material-symbols-outlined text-base">delete_sweep</span>
-                <span>Clear Roster</span>
-              </button>
+            <div class="text-xs font-mono text-on-surface-variant">
+              Click <strong class="text-on-surface">Start Broadcast</strong> when you are ready to take attendance.
             </div>
 
             <div class="relative flex items-center">
               <span id="broadcast-glow"
-                class="absolute -inset-1 rounded-full bg-secondary/30 blur-sm animate-pulse"></span>
+                class="hidden"></span>
               <button id="btn-status-pill" onclick="toggleBroadcast()"
                 class="relative px-5 py-2 rounded-full bg-secondary text-on-secondary font-bold text-label-lg font-label-lg flex items-center gap-2 shadow-lg hover:opacity-95 active:scale-95 transition-all cursor-pointer">
                 <span class="material-symbols-outlined text-xl">sensors</span>
-                <span id="pill-broadcast-text">Broadcasting Active</span>
+                <span id="pill-broadcast-text">Start Broadcast</span>
               </button>
             </div>
           </div>
@@ -540,7 +520,7 @@
           </div>
           <div class="my-2">
             <div id="stat-freq-display" class="text-headline-lg font-headline-lg text-secondary font-extrabold tracking-tight">17.5–19.3 kHz</div>
-            <p id="stat-db-live" class="text-body-sm font-body-sm text-on-surface-variant mt-0.5">Measured: 0.0 dB SNR</p>
+            <p id="stat-db-live" class="text-body-sm font-body-sm text-on-surface-variant mt-0.5">Standby (Ready)</p>
           </div>
           <div
             class="text-label-sm font-label-sm text-outline flex items-center gap-1 border-t border-outline-variant/40 pt-2 font-mono">
@@ -652,31 +632,11 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2 justify-end">
-
-        <button onclick="openEmergencyQRModal()"
-          class="px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-bright border border-outline-variant text-on-surface text-xs font-medium flex items-center gap-1.5 transition-colors active:scale-95 cursor-pointer">
-          <span class="material-symbols-outlined text-sm text-secondary">qr_code_2</span>
-          <span>Fallback QR</span>
-        </button>
-
         <button onclick="window.location.href='/api/export/excel'"
           class="px-3 py-1.5 rounded-lg bg-emerald-900/50 hover:bg-emerald-800/60 border border-secondary/50 text-secondary text-xs font-bold flex items-center gap-1.5 transition-colors active:scale-95 cursor-pointer"
           title="Download formatted Excel workbook with Subject & Monthly Averages">
           <span class="material-symbols-outlined text-sm">table_view</span>
           <span>Export Excel (.xlsx)</span>
-        </button>
-
-        <button onclick="window.location.href='/api/export/vtu-report'"
-          class="px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-bright border border-outline-variant text-on-surface text-xs font-semibold flex items-center gap-1.5 transition-colors active:scale-95 cursor-pointer">
-          <span class="material-symbols-outlined text-sm text-secondary">download</span>
-          <span>Export CSV</span>
-        </button>
-
-        <button onclick="window.open('/api/export/vtu-sheet', '_blank')"
-          class="px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-bright border border-secondary/40 text-secondary text-xs font-semibold flex items-center gap-1.5 transition-colors active:scale-95 cursor-pointer"
-          title="Open official VTU print-ready attendance sheet">
-          <span class="material-symbols-outlined text-sm">picture_as_pdf</span>
-          <span>Print Sheet</span>
         </button>
 
         <button onclick="finalizeSession()"
@@ -954,16 +914,16 @@
           btnTop.className = 'inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-700 text-white hover:bg-emerald-600 text-xs font-bold transition-all active:scale-95 shadow-sm cursor-pointer shrink-0';
         }
         if (btnTopText) btnTopText.textContent = 'Start Broadcast';
-        if (btnPauseText) btnPauseText.textContent = 'Resume Broadcast';
-        if (pillText) pillText.textContent = 'Broadcast Stopped';
+        if (btnPauseText) btnPauseText.textContent = 'Start Broadcast';
+        if (pillText) pillText.textContent = 'Start Broadcast';
         if (led) led.className = 'w-2 h-2 rounded-full bg-outline';
         if (glow) glow.className = 'hidden';
         if (snrEl) {
-          snrEl.textContent = 'SNR: 0.0 dB (Standby)';
+          snrEl.textContent = 'Standby';
           snrEl.className = 'px-2.5 py-0.5 rounded bg-surface-container text-outline text-[11px] font-bold border border-outline-variant/40';
         }
         const statDbLive = document.getElementById('stat-db-live');
-        if (statDbLive) statDbLive.textContent = 'Measured: 0.0 dB SNR';
+        if (statDbLive) statDbLive.textContent = 'Standby (Ready)';
         if (tokenDisplay) tokenDisplay.textContent = '#STANDBY';
         if (timerDisplay) timerDisplay.textContent = '--';
         if (circle) circle.style.strokeDashoffset = 264;
@@ -1439,20 +1399,10 @@
       } catch (e) { }
     }
 
-    // Initialize on load: resume active session on refresh without wiping logs
+    // Initialize on load: always start in clean Standby until Lecturer clicks Start Broadcast
     window.addEventListener('load', async () => {
       initAudioEngine();
-      try {
-        const res = await fetch('/api/session/active?role=faculty');
-        const data = await res.json();
-        if (data.is_active && data.session) {
-          startUltrasonicBroadcast(true);
-        } else {
-          startUltrasonicBroadcast(false);
-        }
-      } catch (e) {
-        startUltrasonicBroadcast(false);
-      }
+      stopUltrasonicBroadcast();
       syncSession();
       syncRoster();
       setInterval(syncSession, 1000);

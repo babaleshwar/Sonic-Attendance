@@ -31,9 +31,14 @@ USE_POSTGRES = bool(DATABASE_URL)
 try:
     import psycopg2
     from psycopg2.extras import RealDictCursor
+    from psycopg2.pool import ThreadedConnectionPool
 except ImportError:
     psycopg2 = None
     RealDictCursor = None
+    ThreadedConnectionPool = None
+
+_PG_POOL = None
+_PG_POOL_LOCK = threading.Lock()
 
 TEST_MODE = os.environ.get("SONIC_TEST_MODE", "0") == "1"
 ALLOW_DB_VIEW = os.environ.get("SONIC_ALLOW_DB_VIEW", "0") == "1"
@@ -371,8 +376,9 @@ class _PgCursor:
         return getattr(self._cur, name)
 
 class _PgConnection:
-    def __init__(self, conn):
+    def __init__(self, conn, pool=None):
         self._conn = conn
+        self._pool = pool
 
     def cursor(self):
         return _PgCursor(self._conn.cursor(cursor_factory=RealDictCursor))
@@ -381,13 +387,37 @@ class _PgConnection:
         self._conn.commit()
 
     def close(self):
-        self._conn.close()
+        if self._pool is not None:
+            try:
+                if not self._conn.closed:
+                    self._conn.rollback()
+                self._pool.putconn(self._conn)
+                return
+            except Exception:
+                pass
+        try:
+            self._conn.close()
+        except Exception:
+            pass
+
+def _get_pg_pool():
+    global _PG_POOL
+    if _PG_POOL is None:
+        with _PG_POOL_LOCK:
+            if _PG_POOL is None:
+                _PG_POOL = ThreadedConnectionPool(1, 15, DATABASE_URL)
+    return _PG_POOL
 
 def get_db():
     if USE_POSTGRES:
         if psycopg2 is None:
             raise RuntimeError("psycopg2-binary is required when DATABASE_URL is set.")
-        return _PgConnection(psycopg2.connect(DATABASE_URL))
+        pool = _get_pg_pool()
+        conn = pool.getconn()
+        if getattr(conn, "closed", 0):
+            pool.putconn(conn, close=True)
+            conn = pool.getconn()
+        return _PgConnection(conn, pool)
     conn = sqlite3.connect(DB_PATH, timeout=30.0)
     conn.row_factory = sqlite3.Row
     try:
