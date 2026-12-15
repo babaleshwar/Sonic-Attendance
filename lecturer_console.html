@@ -873,7 +873,14 @@
       startCanvasVisualizer();
     }
 
+    let autoStopAudioTimer = null;
+    let autoStopSessionTimer = null;
+
     function stopUltrasonicBroadcast() {
+      if (autoStopAudioTimer) {
+        clearTimeout(autoStopAudioTimer);
+        autoStopAudioTimer = null;
+      }
       if (tokenBroadcastInterval) {
         clearInterval(tokenBroadcastInterval);
         tokenBroadcastInterval = null;
@@ -937,9 +944,17 @@
     async function toggleBroadcast() {
       initAudioEngine();
       if (isBroadcasting) {
+        if (autoStopSessionTimer) {
+          clearTimeout(autoStopSessionTimer);
+          autoStopSessionTimer = null;
+        }
         stopUltrasonicBroadcast();
         try { await fetch('/api/session/stop', { method: 'POST' }); } catch (e) { }
       } else {
+        if (autoStopSessionTimer) {
+          clearTimeout(autoStopSessionTimer);
+          autoStopSessionTimer = null;
+        }
         try {
           const band = getSelectedBand();
           const courseSelect = document.getElementById('active-course-select');
@@ -958,6 +973,18 @@
           });
         } catch (e) { }
         startUltrasonicBroadcast(true);
+        autoStopAudioTimer = setTimeout(() => {
+          if (isBroadcasting) {
+            stopUltrasonicBroadcast();
+            showToast('15s ultrasonic broadcast complete. Finalizing session in 5s...', 'info', 'Auto-Stopped (15s)');
+          }
+        }, 15000);
+        autoStopSessionTimer = setTimeout(async () => {
+          autoStopSessionTimer = null;
+          try { await fetch('/api/session/stop', { method: 'POST' }); } catch (e) { }
+          syncSession();
+          syncRoster();
+        }, 20000);
       }
       syncSession();
     }
