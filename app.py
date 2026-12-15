@@ -16,7 +16,12 @@ import urllib.request
 import urllib.parse
 import urllib.error
 from email.message import EmailMessage
-from datetime import datetime
+from datetime import datetime, timezone, timedelta
+
+IST_TZ = timezone(timedelta(hours=5, minutes=30))
+
+def now_ist() -> datetime:
+    return datetime.now(IST_TZ).replace(tzinfo=None)
 from flask import Flask, request, jsonify, send_from_directory, Response, redirect, send_file
 import xlsxwriter
 
@@ -1942,6 +1947,9 @@ def student_roster_summary(usn):
 @app.route("/api/session/reset", methods=["POST"])
 def session_reset():
     """Wipes live attendance records for a fresh demo session."""
+    auth = get_auth_user()
+    if not TEST_MODE and (not auth or auth["role"] != "faculty"):
+        return jsonify({"success": False, "message": "Faculty authentication required."}), 401
     conn = get_db()
     cursor = conn.cursor()
     cursor.execute("DELETE FROM attendance_records WHERE session_id NOT LIKE 'SES-HIST-%'")
@@ -2357,7 +2365,7 @@ def attendance_mark():
                 "message": "TOKEN REQUIRED"
             }), 400
 
-    now_str = datetime.now().strftime("%Y-%m-%d %I:%M:%S %p")
+    now_str = now_ist().strftime("%Y-%m-%d %I:%M:%S %p")
     cursor.execute("""
     INSERT INTO attendance_records (session_id, usn, student_name, subject_code, timestamp, status, device_id, device_verified, acoustic_token)
     VALUES (?, ?, ?, ?, ?, 'PRESENT', ?, 1, ?)
@@ -2400,7 +2408,7 @@ def session_roster():
     cursor.execute("SELECT usn, name, bound_device_id, branch, semester FROM students ORDER BY usn ASC")
     all_students = [dict(s) for s in cursor.fetchall()]
     total_students = len(all_students)
-    today_prefix = datetime.now().strftime("%Y-%m-%d")
+    today_prefix = now_ist().strftime("%Y-%m-%d")
 
     def _merge_pending_students(present_records, subj_code):
         seen = {r["usn"] for r in present_records}
@@ -2508,7 +2516,7 @@ def export_vtu_report():
         writer.writerow([idx, r["usn"], r["student_name"], r["subject_code"], r["timestamp"], r["status"], r["device_id"], r["acoustic_token"]])
 
     output.seek(0)
-    filename = f"VTU_Attendance_Report_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
+    filename = f"VTU_Attendance_Report_{now_ist().strftime('%Y%m%d_%H%M%S')}.csv"
     return Response(
         output.getvalue(),
         mimetype="text/csv",
@@ -2602,7 +2610,7 @@ def sync_excel_workbook(out_stream=None, filter_subject=None, filter_month=None)
     # Sheet 1: Daily Attendance Log
     ws_log = wb.add_worksheet("Daily Attendance Log")
     ws_log.write(0, 0, "SonicAttend — Verified Ultrasonic Attendance Log", title_fmt)
-    ws_log.write(1, 0, f"Generated: {datetime.now().strftime('%Y-%m-%d %I:%M %p')} • VSMSRKITE Nipani", sub_fmt)
+    ws_log.write(1, 0, f"Generated: {now_ist().strftime('%Y-%m-%d %I:%M %p')} • VSMSRKITE Nipani", sub_fmt)
     log_headers = ["Sl No", "Date", "Month", "USN", "Student Name", "Subject Code", "Subject Name", "Lecturer", "Room", "Timestamp", "Acoustic Token", "Device ID", "Status"]
     for col, h in enumerate(log_headers):
         ws_log.write(3, col, h, hdr_fmt)
@@ -2713,7 +2721,7 @@ def export_excel_workbook():
     buf = io.BytesIO()
     sync_excel_workbook(out_stream=buf, filter_subject=filter_subject, filter_month=filter_month)
     buf.seek(0)
-    filename = f"SonicAttend_Attendance_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
+    filename = f"SonicAttend_Attendance_{now_ist().strftime('%Y%m%d_%H%M%S')}.xlsx"
     return send_file(
         buf,
         as_attachment=True,

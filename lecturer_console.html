@@ -1069,10 +1069,14 @@
 
     async function finalizeSession() {
       if (confirm('Are you sure you want to finalize this class session and freeze attendance?')) {
+        if (autoStopSessionTimer) {
+          clearTimeout(autoStopSessionTimer);
+          autoStopSessionTimer = null;
+        }
         await fetch('/api/session/stop', { method: 'POST' });
         stopUltrasonicBroadcast();
-        showToast('Session finalized! Downloading VTU Attendance CSV...', 'success', 'VTU Report');
-        window.location.href = '/api/export/vtu-report';
+        showToast('Session finalized! Downloading Excel (.xlsx) Report...', 'success', 'Attendance Report');
+        window.location.href = '/api/export/excel';
       }
     }
 
@@ -1133,11 +1137,11 @@
       const hashEl = document.getElementById('eqr-hash-display');
 
       if (courseEl) courseEl.textContent = `${session.subject_code} - ${session.subject_name}`;
-      if (tokenEl) tokenEl.textContent = `#${session.current_token}`;
+      if (tokenEl) tokenEl.textContent = session.current_token ? `#${session.current_token}` : '#STANDBY';
       if (countEl) countEl.textContent = `${session.seconds_left}s`;
       if (hashEl && session.security_hash) hashEl.textContent = `#${session.security_hash}`;
 
-      if (qrImg && session.current_token !== lastQRToken) {
+      if (qrImg && session.current_token && session.current_token !== lastQRToken) {
         lastQRToken = session.current_token;
         const qrUrl = `${window.location.origin}/attendance?token=${encodeURIComponent(session.current_token)}`;
         qrImg.onerror = () => {
