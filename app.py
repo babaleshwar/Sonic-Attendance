@@ -2582,15 +2582,22 @@ def sync_excel_workbook(out_stream=None, filter_subject=None, filter_month=None)
     cursor.execute(sess_query, s_params)
     session_groups = [dict(r) for r in cursor.fetchall()]
 
-    # Map attended distinct sessions per (usn, subject_code, month)
+    # Map attended distinct sessions per (usn, subject_code, faculty_id, month) joined via session_id
     cursor.execute("""
-    SELECT usn, subject_code, substr(timestamp, 1, 7) as ym,
-           COUNT(DISTINCT session_id) as att_count
-    FROM attendance_records
-    WHERE status = 'PRESENT'
-    GROUP BY usn, subject_code, ym
+    SELECT r.usn,
+           COALESCE(cs.subject_code, r.subject_code) as subject_code,
+           COALESCE(cs.faculty_id, '') as faculty_id,
+           COALESCE(strftime('%Y-%m', cs.created_at), substr(r.timestamp, 1, 7)) as ym,
+           COUNT(DISTINCT r.session_id) as att_count
+    FROM attendance_records r
+    LEFT JOIN class_sessions cs ON r.session_id = cs.session_id
+    WHERE r.status = 'PRESENT'
+    GROUP BY r.usn, COALESCE(cs.subject_code, r.subject_code), COALESCE(cs.faculty_id, ''), COALESCE(strftime('%Y-%m', cs.created_at), substr(r.timestamp, 1, 7))
     """)
-    att_map = {(r["usn"], r["subject_code"], r["ym"]): r["att_count"] for r in cursor.fetchall()}
+    att_map = {}
+    for r in cursor.fetchall():
+        key = (r["usn"], r["subject_code"], r["faculty_id"] or "", r["ym"])
+        att_map[key] = att_map.get(key, 0) + (r["att_count"] or 0)
 
     conn.close()
 
@@ -2647,30 +2654,67 @@ def sync_excel_workbook(out_stream=None, filter_subject=None, filter_month=None)
     else:
         ws_log.write(4, 0, "No attendance records logged yet.", sub_fmt)
 
-    # Sheet 2: Subject & Monthly Avg
+    # Sheet 2: Subject & Monthly Avg (Lecturer Summary + Student Breakdown)
     ws_mon = wb.add_worksheet("Subject & Monthly Avg")
     ws_mon.write(0, 0, "Subject-Wise & Lecturer-Wise Monthly Average Attendance", title_fmt)
-    ws_mon.write(1, 0, "Automatically computes classes attended vs classes held per Subject, Lecturer, and Month", sub_fmt)
-    mon_headers = ["USN", "Student Name", "Subject Code", "Subject Name", "Lecturer", "Month", "Classes Attended", "Classes Held", "Monthly Avg %", "VTU Status (>=75%)"]
-    for col, h in enumerate(mon_headers):
+    ws_mon.write(1, 0, "Part A: Lecturer & Subject Monthly Average  |  Part B: Student-Wise Subject Monthly Breakdown", sub_fmt)
+
+    sum_headers = ["Subject Code", "Subject Name", "Lecturer", "Month", "Classes Held", "Enrolled Students", "Total Present", "Subject Monthly Avg %"]
+    for col, h in enumerate(sum_headers):
         ws_mon.write(3, col, h, hdr_fmt)
         ws_mon.set_column(col, col, 17)
-    ws_mon.set_column(1, 1, 24)
-    ws_mon.set_column(3, 4, 24)
+    ws_mon.set_column(1, 2, 24)
 
     mon_row_num = 4
     known_usns = sorted(all_students.keys())
-    if known_usns and session_groups:
+    total_enrolled = len(known_usns)
+    if session_groups:
         for sg in session_groups:
             code = sg["subject_code"]
-            ym = sg["ym"] or datetime.now().strftime("%Y-%m")
+            fac_id = sg.get("faculty_id") or ""
+            ym = sg["ym"] or now_ist().strftime("%Y-%m")
             held = sg["held_count"] or 0
             c_info = course_meta.get(code, {})
             subj_name = c_info.get("course_name") or sg.get("subject_name") or code
-            lec_name = c_info.get("faculty_name") or faculty_names.get(sg.get("faculty_id"), sg.get("faculty_id") or "Subject Lecturer")
+            lec_name = c_info.get("faculty_name") or faculty_names.get(fac_id, fac_id or "Subject Lecturer")
+            total_present_sg = sum(min(held, att_map.get((u, code, fac_id, ym), 0)) for u in known_usns)
+            excel_r = mon_row_num + 1
+            ws_mon.write(mon_row_num, 0, code, center_fmt)
+            ws_mon.write(mon_row_num, 1, subj_name, cell_fmt)
+            ws_mon.write(mon_row_num, 2, lec_name, cell_fmt)
+            ws_mon.write(mon_row_num, 3, ym, center_fmt)
+            ws_mon.write_number(mon_row_num, 4, held, center_fmt)
+            ws_mon.write_number(mon_row_num, 5, total_enrolled, center_fmt)
+            ws_mon.write_number(mon_row_num, 6, total_present_sg, center_fmt)
+            ws_mon.write_formula(mon_row_num, 7, f"=IF(E{excel_r}*F{excel_r}>0, ROUND(G{excel_r}/(E{excel_r}*F{excel_r})*100, 1), 0)", pct_fmt)
+            mon_row_num += 1
+    else:
+        ws_mon.write(mon_row_num, 0, "No lecture sessions recorded yet.", sub_fmt)
+        mon_row_num += 1
+
+    mon_row_num += 2
+    ws_mon.write(mon_row_num, 0, "Student-Wise Subject & Lecturer Monthly Breakdown", title_fmt)
+    mon_row_num += 1
+    mon_headers = ["USN", "Student Name", "Subject Code", "Subject Name", "Lecturer", "Month", "Classes Attended", "Classes Held", "Monthly Avg %", "VTU Status (>=75%)"]
+    for col, h in enumerate(mon_headers):
+        ws_mon.write(mon_row_num, col, h, hdr_fmt)
+        ws_mon.set_column(col, col, 17)
+    ws_mon.set_column(1, 1, 24)
+    ws_mon.set_column(3, 4, 24)
+    mon_row_num += 1
+
+    if known_usns and session_groups:
+        for sg in session_groups:
+            code = sg["subject_code"]
+            fac_id = sg.get("faculty_id") or ""
+            ym = sg["ym"] or now_ist().strftime("%Y-%m")
+            held = sg["held_count"] or 0
+            c_info = course_meta.get(code, {})
+            subj_name = c_info.get("course_name") or sg.get("subject_name") or code
+            lec_name = c_info.get("faculty_name") or faculty_names.get(fac_id, fac_id or "Subject Lecturer")
             for u in known_usns:
                 st = all_students[u]
-                att = att_map.get((u, code, ym), 0)
+                att = min(held, att_map.get((u, code, fac_id, ym), 0))
                 excel_r = mon_row_num + 1
                 ws_mon.write(mon_row_num, 0, u, center_fmt)
                 ws_mon.write(mon_row_num, 1, st["name"], cell_fmt)
@@ -2684,7 +2728,7 @@ def sync_excel_workbook(out_stream=None, filter_subject=None, filter_month=None)
                 ws_mon.write_formula(mon_row_num, 9, f'=IF(I{excel_r}>=75, "SAFE (>=75%)", "SHORTAGE (<75%)")', safe_fmt if (held == 0 or (att / held * 100) >= 75) else warn_fmt)
                 mon_row_num += 1
     else:
-        ws_mon.write(4, 0, "No sessions or student attendance recorded yet.", sub_fmt)
+        ws_mon.write(mon_row_num, 0, "No sessions or student attendance recorded yet.", sub_fmt)
 
     # Sheet 3: Student Overall Avg
     ws_ovr = wb.add_worksheet("Student Overall Avg")
@@ -2696,19 +2740,29 @@ def sync_excel_workbook(out_stream=None, filter_subject=None, filter_month=None)
         ws_ovr.set_column(col, col, 18)
     ws_ovr.set_column(1, 1, 24)
 
-    total_held_all = sum(sg["held_count"] for sg in session_groups)
+    total_held_all = sum((sg["held_count"] or 0) for sg in session_groups)
     if known_usns:
         for idx, u in enumerate(known_usns):
             r_idx = 4 + idx
             excel_r = r_idx + 1
             st = all_students[u]
-            total_att_u = sum(v for (su, sc, sym), v in att_map.items() if su == u and (not filter_subject or sc == filter_subject.upper()) and (not filter_month or sym == filter_month))
+            total_att_u = sum(
+                min(sg["held_count"] or 0, att_map.get((u, sg["subject_code"], sg.get("faculty_id") or "", sg["ym"] or now_ist().strftime("%Y-%m")), 0))
+                for sg in session_groups
+            )
             ws_ovr.write(r_idx, 0, u, center_fmt)
             ws_ovr.write(r_idx, 1, st["name"], cell_fmt)
             ws_ovr.write_number(r_idx, 2, total_att_u, center_fmt)
             ws_ovr.write_number(r_idx, 3, total_held_all, center_fmt)
             ws_ovr.write_formula(r_idx, 4, f"=IF(D{excel_r}>0, ROUND(C{excel_r}/D{excel_r}*100, 1), 0)", pct_fmt)
             ws_ovr.write_formula(r_idx, 5, f'=IF(E{excel_r}>=75, "ELIGIBLE (>=75%)", "SHORTAGE (<75%)")', safe_fmt if (total_held_all == 0 or (total_att_u / total_held_all * 100) >= 75) else warn_fmt)
+        avg_row = 4 + len(known_usns)
+        ws_ovr.write(avg_row, 0, "CLASS AVG", hdr_fmt)
+        ws_ovr.write(avg_row, 1, f"{len(known_usns)} Students", hdr_fmt)
+        ws_ovr.write_formula(avg_row, 2, f"=SUM(C5:C{avg_row})", center_fmt)
+        ws_ovr.write_number(avg_row, 3, total_held_all * len(known_usns), center_fmt)
+        ws_ovr.write_formula(avg_row, 4, f"=ROUND(AVERAGE(E5:E{avg_row}), 1)", pct_fmt)
+        ws_ovr.write_formula(avg_row, 5, f'=IF(E{avg_row + 1}>=75, "HEALTHY (>=75%)", "LOW (<75%)")', center_fmt)
     else:
         ws_ovr.write(4, 0, "No student attendance recorded yet.", sub_fmt)
 
