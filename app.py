@@ -2357,9 +2357,30 @@ def session_roster():
         cursor.execute("SELECT * FROM class_sessions ORDER BY created_at DESC LIMIT 1")
         session = cursor.fetchone()
 
-    cursor.execute("SELECT COUNT(*) as total FROM students")
-    total_students = cursor.fetchone()["total"]
+    cursor.execute("SELECT usn, name, bound_device_id, branch, semester FROM students ORDER BY usn ASC")
+    all_students = [dict(s) for s in cursor.fetchall()]
+    total_students = len(all_students)
     today_prefix = datetime.now().strftime("%Y-%m-%d")
+
+    def _merge_pending_students(present_records, subj_code):
+        seen = {r["usn"] for r in present_records}
+        merged = list(present_records)
+        for stu in all_students:
+            if stu["usn"] not in seen:
+                merged.append({
+                    "record_id": None,
+                    "usn": stu["usn"],
+                    "student_name": stu["name"],
+                    "subject_code": subj_code,
+                    "timestamp": "--",
+                    "status": "PENDING",
+                    "device_id": stu["bound_device_id"],
+                    "device_verified": False,
+                    "acoustic_token": "--",
+                    "branch": stu["branch"],
+                    "semester": stu["semester"],
+                })
+        return merged
 
     if not session:
         cursor.execute("""
@@ -2369,8 +2390,9 @@ def session_roster():
         WHERE substr(r.timestamp, 1, 10) = ?
         ORDER BY r.record_id DESC
         """, (today_prefix,))
-        records = [dict(row) for row in cursor.fetchall()]
+        raw_records = [dict(row) for row in cursor.fetchall()]
         conn.close()
+        records = _merge_pending_students(raw_records, "CLASS-01")
         present_count = len([r for r in records if r["status"] == "PRESENT"])
         return jsonify({
             "success": True,
@@ -2393,14 +2415,14 @@ def session_roster():
     """, (session_id, subject_code, today_prefix))
     raw_records = [dict(row) for row in cursor.fetchall()]
     seen_usns = set()
-    records = []
+    present_records = []
     for row in raw_records:
         if row["usn"] not in seen_usns:
             seen_usns.add(row["usn"])
-            records.append(row)
+            present_records.append(row)
 
     conn.close()
-
+    records = _merge_pending_students(present_records, subject_code)
     present_count = len([r for r in records if r["status"] == "PRESENT"])
 
     return jsonify({

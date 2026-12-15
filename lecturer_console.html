@@ -1727,6 +1727,16 @@
         tbody.innerHTML = filtered.map((r, idx) => {
           const initials = r.student_name ? r.student_name.split(' ').map(n => n[0]).join('').substring(0, 2) : 'ST';
           const isPresent = r.status === 'PRESENT';
+          const isPending = r.status === 'PENDING';
+          const timeText = (!r.timestamp || r.timestamp === '--')
+            ? 'Waiting sync'
+            : (r.timestamp.includes(' ') ? r.timestamp.split(' ').slice(1).join(' ') : r.timestamp);
+          const tokenText = (!r.acoustic_token || r.acoustic_token === '--') ? '—' : `#${r.acoustic_token}`;
+          const statusLabel = isPresent ? 'Present ✓' : (isPending ? 'Pending / Absent' : 'Rejected');
+          const statusBadgeClass = isPresent
+            ? 'bg-secondary-container/40 text-secondary border border-secondary/30'
+            : (isPending ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30' : 'bg-error-container/40 text-error border border-error/30');
+          const dotClass = isPresent ? 'bg-secondary' : (isPending ? 'bg-amber-400' : 'bg-error');
           return `
           <tr class="hover:bg-surface-container/60 transition-colors animate-fade-in">
             <td class="py-3.5 px-4 text-center font-mono text-outline">${String(idx + 1).padStart(2, '0')}</td>
@@ -1743,23 +1753,23 @@
             </td>
             <td class="py-3.5 px-4 font-mono text-on-surface-variant">
               <div class="flex items-center gap-1">
-                <span class="material-symbols-outlined text-xs text-secondary">schedule</span>
-                <span>${r.timestamp.includes(' ') ? r.timestamp.split(' ').slice(1).join(' ') : r.timestamp}</span>
+                <span class="material-symbols-outlined text-xs ${isPresent ? 'text-secondary' : 'text-outline'}">schedule</span>
+                <span>${timeText}</span>
               </div>
             </td>
             <td class="py-3.5 px-4 text-center">
-              <span class="font-mono text-xs font-bold text-secondary bg-surface-container px-2.5 py-1 rounded border border-secondary/30">#${r.acoustic_token}</span>
+              <span class="font-mono text-xs font-bold ${isPresent ? 'text-secondary bg-surface-container border border-secondary/30' : 'text-outline bg-surface-container/60 border border-outline-variant/40'} px-2.5 py-1 rounded">${tokenText}</span>
             </td>
             <td class="py-3.5 px-4">
               <div class="flex items-center gap-1.5 text-xs text-on-surface font-mono">
-                <span class="material-symbols-outlined text-xs text-secondary">sensors</span>
-                <span>Ultrasonic FSK</span>
+                <span class="material-symbols-outlined text-xs ${isPresent ? 'text-secondary' : 'text-outline'}">sensors</span>
+                <span>${isPresent ? 'Ultrasonic FSK' : 'Not Synced'}</span>
               </div>
             </td>
             <td class="py-3.5 px-4 text-center">
-              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-label-sm font-label-sm ${isPresent ? 'bg-secondary-container/40 text-secondary border border-secondary/30' : 'bg-error-container/40 text-error border border-error/30'} font-bold">
-                <span class="w-1.5 h-1.5 rounded-full ${isPresent ? 'bg-secondary' : 'bg-error'}"></span>
-                ${isPresent ? 'Present ✓' : 'Rejected'}
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-label-sm font-label-sm ${statusBadgeClass} font-bold">
+                <span class="w-1.5 h-1.5 rounded-full ${dotClass}"></span>
+                ${statusLabel}
               </span>
             </td>
           </tr>
