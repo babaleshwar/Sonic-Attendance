@@ -44,7 +44,27 @@ TEST_MODE = os.environ.get("SONIC_TEST_MODE", "0") == "1"
 ALLOW_DB_VIEW = os.environ.get("SONIC_ALLOW_DB_VIEW", "0") == "1"
 SONIC_ADMIN_KEY = os.environ.get("SONIC_ADMIN_KEY", "").strip()
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
-AUTH_SECRET = os.environ.get("SONIC_AUTH_SECRET", "SonicAttend-Auth-Secret-2026-VSM")
+import secrets
+
+def _load_or_create_auth_secret() -> str:
+    env_sec = os.environ.get("SONIC_AUTH_SECRET", "").strip()
+    if env_sec:
+        return env_sec
+    sec_path = os.path.join(BASE_DIR, ".sonic_secret")
+    try:
+        if os.path.exists(sec_path):
+            with open(sec_path, "r", encoding="utf-8") as fh:
+                val = fh.read().strip()
+                if len(val) >= 32:
+                    return val
+        val = secrets.token_hex(32)
+        with open(sec_path, "w", encoding="utf-8") as fh:
+            fh.write(val)
+        return val
+    except Exception:
+        return secrets.token_hex(32)
+
+AUTH_SECRET = _load_or_create_auth_secret()
 AUTH_COOKIE_NAME = "sonic_auth"
 DEVICE_COOKIE_NAME = "sonic_dev"
 
@@ -630,6 +650,9 @@ def serve_faculty_login():
 @app.route("/lecturer/console")
 @app.route("/lecturer_console.html")
 def serve_faculty_console():
+    auth = get_auth_user()
+    if not auth or auth["role"] != "faculty":
+        return redirect("/faculty/login")
     return send_from_directory(BASE_DIR, "lecturer_console.html")
 
 # 301 Permanent Redirects for legacy .html URLs
@@ -2048,15 +2071,16 @@ def faculty_login():
 
 @app.route("/api/session/start", methods=["POST"])
 def session_start():
+    auth = get_auth_user()
+    if not TEST_MODE and (not auth or auth["role"] != "faculty"):
+        return jsonify({"success": False, "message": "Faculty authentication required to start broadcast."}), 401
     data = request.get_json() or {}
     faculty_id = data.get("faculty_id", "").strip()
     faculty_name = data.get("faculty_name", "").strip()
-    if not faculty_id:
-        auth = get_auth_user()
-        if auth and auth["role"] == "faculty":
-            faculty_id = auth["user"]["faculty_id"]
-            if not faculty_name:
-                faculty_name = auth["user"]["name"]
+    if auth and auth["role"] == "faculty":
+        faculty_id = auth["user"]["faculty_id"]
+        if not faculty_name:
+            faculty_name = auth["user"]["name"]
     subject_code = data.get("subject_code", "CLASS-01").strip()
     subject_name = data.get("subject_name", "Classroom Session").strip()
     room_no = data.get("room_no", "Classroom 1").strip()
@@ -2166,6 +2190,9 @@ def session_start():
 
 @app.route("/api/session/stop", methods=["POST"])
 def session_stop():
+    auth = get_auth_user()
+    if not TEST_MODE and (not auth or auth["role"] != "faculty"):
+        return jsonify({"success": False, "message": "Faculty authentication required to stop broadcast."}), 401
     conn = get_db()
     cursor = conn.cursor()
     cursor.execute("UPDATE class_sessions SET is_active = 0 WHERE is_active = 1")
@@ -2205,10 +2232,12 @@ def session_active():
         }
     }
 
-    # CRITICAL: Token is EXCLUSIVELY for Lecturer Portal display and broadcast
-    # Students never receive the secret token over the network API
+    # CRITICAL: Token is EXCLUSIVELY for authenticated Lecturer Portal display and broadcast
+    # Students or unauthenticated callers never receive the secret token over the network API
     if role == "faculty":
-        resp["session"]["current_token"] = current_token
+        auth = get_auth_user()
+        if auth and auth["role"] == "faculty":
+            resp["session"]["current_token"] = current_token
 
     return jsonify(resp)
 
