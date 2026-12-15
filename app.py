@@ -58,7 +58,7 @@ RESEND_FROM = os.environ.get("RESEND_FROM", "").strip() or (
     f"{SMTP_FROM_NAME} <{SMTP_EMAIL}>" if SMTP_EMAIL else "SonicAttend <onboarding@resend.dev>"
 )
 
-PUBLIC_FILES = {"logo.png", "sonic_codec.js", "device_bind.js", "theme.js", "favicon.ico"}
+PUBLIC_FILES = {"logo.png", "app_logo.png", "favicon.png", "sonic_codec.js", "device_bind.js", "theme.js", "favicon.ico"}
 
 from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -736,6 +736,17 @@ def db_summary():
 @app.route("/attendance/logo.png")
 def serve_logo_asset():
     return send_from_directory(BASE_DIR, "logo.png", mimetype="image/png")
+
+@app.route("/app_logo.png")
+@app.route("/faculty/app_logo.png")
+@app.route("/attendance/app_logo.png")
+def serve_app_logo_asset():
+    return send_from_directory(BASE_DIR, "app_logo.png", mimetype="image/png")
+
+@app.route("/favicon.png")
+@app.route("/favicon.ico")
+def serve_favicon_asset():
+    return send_from_directory(BASE_DIR, "favicon.png", mimetype="image/png")
 
 @app.route("/<path:filename>")
 def serve_static(filename):
