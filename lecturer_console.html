@@ -1005,18 +1005,6 @@
           });
         } catch (e) { }
         startUltrasonicBroadcast(true);
-        autoStopAudioTimer = setTimeout(() => {
-          if (isBroadcasting) {
-            stopUltrasonicBroadcast();
-            showToast('15s ultrasonic broadcast complete. Finalizing session in 5s...', 'info', 'Auto-Stopped (15s)');
-          }
-        }, 15000);
-        autoStopSessionTimer = setTimeout(async () => {
-          autoStopSessionTimer = null;
-          try { await fetch('/api/session/stop', { method: 'POST' }); } catch (e) { }
-          syncSession();
-          syncRoster();
-        }, 20000);
       }
       syncSession();
     }
