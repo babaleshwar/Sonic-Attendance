@@ -592,28 +592,23 @@ TOKEN_WINDOW_SECONDS = 15
 
 def get_current_totp(secret_seed: str, step_offset: int = 0) -> str:
     """
-    Computes a 4-hex-digit cryptographic token based on the secret seed
-    and current 15-second epoch window.
+    Computes a session-locked 4-hex-digit HMAC-SHA256 token from the session's
+    secret_seed so the token and its FSK sound frequencies remain constant until Stop Broadcast.
     """
-    time_step = int(time.time() // TOKEN_WINDOW_SECONDS) + step_offset
-    message = f"{secret_seed}:{time_step}".encode("utf-8")
+    message = f"{secret_seed}:SESSION_TOKEN".encode("utf-8")
     digest = hmac.new(secret_seed.encode("utf-8"), message, hashlib.sha256).digest()
     code_int = int.from_bytes(digest[:2], "big")
     return f"{code_int:04X}"
 
 def get_token_seconds_left() -> int:
-    return TOKEN_WINDOW_SECONDS - int(time.time() % TOKEN_WINDOW_SECONDS)
+    return TOKEN_WINDOW_SECONDS
 
 def verify_totp(secret_seed: str, candidate: str) -> bool:
     """
-    Accepts candidate if it matches current window or previous window (grace period).
+    Verifies candidate against the active session's locked HMAC-SHA256 token.
     """
     clean_candidate = candidate.strip().upper().replace("#", "")
-    for offset in [0, -1]:
-        valid_token = get_current_totp(secret_seed, offset)
-        if clean_candidate == valid_token:
-            return True
-    return False
+    return clean_candidate == get_current_totp(secret_seed)
 
 # cors
 

@@ -1381,16 +1381,11 @@
     let _tokenExpiresAtMs = 0;
 
     function updateSmoothCountdown() {
-      if (!isBroadcasting || !_tokenExpiresAtMs) return;
+      if (!isBroadcasting) return;
       const timerDisplay = document.getElementById('lec-timer-display');
       const circle = document.getElementById('lec-timer-circle');
-      const msLeft = Math.max(0, _tokenExpiresAtMs - Date.now());
-      const secsLeft = Math.min(15, Math.max(1, Math.ceil(msLeft / 1000)));
-      if (timerDisplay) timerDisplay.textContent = `${secsLeft}s`;
-      if (circle) {
-        const pct = Math.max(0, Math.min(1, msLeft / 15000));
-        circle.style.strokeDashoffset = Math.round(264 * (1 - pct));
-      }
+      if (timerDisplay) timerDisplay.textContent = 'LIVE';
+      if (circle) circle.style.strokeDashoffset = 0;
     }
 
     async function syncSession() {
