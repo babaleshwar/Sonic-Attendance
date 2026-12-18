@@ -324,9 +324,6 @@
               <div class="flex items-center justify-between text-xs font-mono">
                 <div class="flex items-center gap-2">
                   <span id="fsk-led" class="w-2 h-2 rounded-full bg-outline"></span>
-                  <span id="fsk-band-range-label" class="text-secondary font-bold">
-                    Band: 17.5 kHz - 19.3 kHz (Sync 17.5 kHz)
-                  </span>
                 </div>
                 <span id="fsk-snr-reading"
                   class="px-2.5 py-0.5 rounded bg-surface-container text-outline text-[11px] font-bold border border-outline-variant/40">
@@ -1159,10 +1156,6 @@
         const band = getSelectedBand();
         const bandMinHz = band.view ? band.view[0] : Math.min(band.sync, band.base) - 300;
         const bandMaxHz = band.view ? band.view[1] : Math.max(band.sync, band.base + band.step * 15) + 300;
-        const rangeLabel = document.getElementById('fsk-band-range-label');
-        if (rangeLabel) {
-          rangeLabel.textContent = `Band: ${(Math.min(band.sync, band.base) / 1000).toFixed(1)} kHz - ${(Math.max(band.sync, band.base + band.step * 15) / 1000).toFixed(1)} kHz (Sync ${(band.sync / 1000).toFixed(1)} kHz)`;
-        }
 
         if (isSignalActive) {
           const activeLen = analyser.frequencyBinCount;
