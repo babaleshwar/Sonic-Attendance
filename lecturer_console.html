@@ -148,15 +148,14 @@
         <button id="sonic-theme-toggle" type="button" aria-label="Toggle day or night mode"></button>
         <a href="/" class="flex items-center gap-2.5 sm:gap-3 group" title="Return to SonicAttend Home">
           <img alt="SonicAttend Brand Logo"
-            class="w-10 h-10 object-contain drop-shadow-[0_2px_10px_rgba(78,222,163,0.35)] flex-shrink-0 group-hover:scale-105 transition-transform"
+            class="w-9 h-9 rounded-lg object-contain flex-shrink-0"
             src="/app_logo.png" />
           <div class="flex flex-col min-w-0">
             <div class="flex items-center gap-1.5 sm:gap-2">
               <span
                 class="text-base sm:text-lg font-bold text-on-surface tracking-tight leading-tight">SonicAttend</span>
               <span
-                class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-purple-950/80 border border-purple-500/40 text-purple-300 uppercase tracking-wider">Lecturer
-                Console</span>
+                class="text-[10px] font-medium px-2 py-0.5 rounded bg-surface-container border border-outline-variant/50 text-on-surface-variant">Faculty</span>
             </div>
             <span class="text-[11px] text-on-surface-variant font-medium leading-none truncate">VSMSRKITE Nipani • Dept
               of Computer Science & Engineering</span>
@@ -185,21 +184,21 @@
         </a>
 
         <a href="/attendance" title="Open Student Mobile View"
-          class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-secondary-container/20 border border-secondary/30 text-secondary hover:text-white text-xs font-semibold transition-colors">
+          class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-outline-variant/40 hover:bg-surface-container text-on-surface-variant hover:text-on-surface text-xs font-medium transition-colors">
           <span class="material-symbols-outlined text-[16px]">smartphone</span>
           <span class="hidden sm:inline">Student View</span>
         </a>
 
         <button onclick="openRebindModal()" title="Student Device Re-binding Tickets"
-          class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface-container border border-outline-variant/40 text-on-surface hover:border-purple-400 text-xs font-semibold transition-colors cursor-pointer">
-          <span class="material-symbols-outlined text-[16px] text-purple-300">phonelink_lock</span>
+          class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-outline-variant/40 hover:bg-surface-container text-on-surface-variant hover:text-on-surface text-xs font-medium transition-colors cursor-pointer">
+          <span class="material-symbols-outlined text-[16px]">phonelink_lock</span>
           <span class="hidden md:inline">Re-binds</span>
           <span id="rebind-pending-badge" class="hidden px-1.5 py-0.2 rounded-full bg-error text-white text-[10px] font-bold">0</span>
         </button>
 
         <div class="flex items-center gap-1.5 pl-2 border-l border-outline-variant/40">
           <div id="facultyAvatar"
-            class="w-8 h-8 rounded-full bg-purple-900/60 border border-purple-400/50 flex items-center justify-center text-purple-200 font-bold text-xs">
+            class="w-8 h-8 rounded-full bg-surface-container border border-outline-variant/60 flex items-center justify-center text-on-surface font-semibold text-xs">
             FC
           </div>
           <div class="hidden xl:flex flex-col text-left">
@@ -357,34 +356,34 @@
               <span id="broadcast-glow"
                 class="hidden"></span>
               <button id="btn-status-pill" onclick="toggleBroadcast()"
-                class="relative px-5 py-2 rounded-full bg-secondary text-on-secondary font-bold text-label-lg font-label-lg flex items-center gap-2 shadow-lg hover:opacity-95 active:scale-95 transition-all cursor-pointer">
-                <span class="material-symbols-outlined text-xl">sensors</span>
+                class="relative px-4 py-2 rounded-lg bg-secondary text-on-secondary font-semibold text-sm flex items-center gap-2 hover:opacity-95 active:scale-[0.99] transition-all cursor-pointer">
+                <span class="material-symbols-outlined text-[18px]">sensors</span>
                 <span id="pill-broadcast-text">Start Broadcast</span>
               </button>
             </div>
           </div>
         </div>
 
-        <!-- Right: Dynamic Rotating Acoustic Token -->
+        <!-- Right: Session Acoustic Token -->
         <div
-          class="lg:col-span-5 bg-surface-container-low/80 backdrop-blur-md rounded-xl p-space-lg border border-outline-variant/60 shadow-lg flex flex-col justify-between relative overflow-hidden">
+          class="lg:col-span-5 bg-surface-container-low rounded-xl p-space-lg border border-outline-variant/50 flex flex-col justify-between relative">
           <div>
 
             <h3 class="text-headline-sm font-headline-sm text-on-surface font-bold">
-              Live Rotating Token
+              Session Acoustic Token
             </h3>
             <p class="text-body-sm font-body-sm text-on-surface-variant mt-1">
-              Rotates every 15s via HMAC-SHA256 and transmits directly through ultrasonic sound.
+              Session-locked HMAC-SHA256 code active until you stop broadcast.
             </p>
 
             <div
-              class="my-6 flex items-center justify-around bg-surface-container-lowest/80 rounded-xl p-space-md border border-outline-variant/40">
+              class="my-6 flex items-center justify-around bg-surface-container-lowest rounded-xl p-space-md border border-outline-variant/40">
 
               <div class="flex flex-col">
                 <span
                   class="text-label-sm font-label-sm text-on-surface-variant tracking-wider uppercase font-mono">ACTIVE TOKEN</span>
                 <div id="lec-token-display"
-                  class="text-4xl font-extrabold font-mono tracking-widest text-secondary drop-shadow-[0_0_12px_rgba(78,222,163,0.6)] my-1">
+                  class="text-4xl font-bold font-mono tracking-widest text-on-surface my-1">
                   #STANDBY
                 </div>
               </div>
@@ -393,14 +392,14 @@
                 <svg class="w-full h-full -rotate-90" viewbox="0 0 100 100">
                   <circle class="text-surface-container" cx="50" cy="50" fill="transparent" r="42" stroke="currentColor"
                     stroke-width="8"></circle>
-                  <circle id="lec-timer-circle" class="text-secondary transition-all duration-1000" cx="50" cy="50"
+                  <circle id="lec-timer-circle" class="text-secondary transition-all duration-500" cx="50" cy="50"
                     fill="transparent" r="42" stroke="currentColor" stroke-dasharray="264" stroke-dashoffset="0"
                     stroke-linecap="round" stroke-width="8"></circle>
                 </svg>
                 <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
                   <span id="lec-timer-display"
-                    class="text-base font-bold font-mono text-on-surface leading-none">--</span>
-                  <span class="text-[9px] text-outline font-mono">/ 15s</span>
+                    class="text-sm font-bold font-mono text-on-surface leading-none">--</span>
+                  <span class="text-[9px] text-outline font-mono mt-0.5">STATUS</span>
                 </div>
               </div>
             </div>
@@ -408,7 +407,7 @@
 
           <div
             class="mt-space-md pt-3 border-t border-outline-variant/40 flex items-center justify-between text-label-sm font-label-sm">
-            <span class="text-outline font-mono text-xs">Optical fallback for blocked mics</span>
+            <span class="text-outline font-mono text-xs">QR backup for muted speakers</span>
             <button onclick="openEmergencyQRModal()"
               class="text-secondary hover:underline font-semibold flex items-center gap-0.5 cursor-pointer">
               <span>Show Fallback QR</span>
@@ -442,26 +441,21 @@
         </div>
 
         <div onclick="activateStatCard('present')" role="button" tabindex="0"
-          class="bg-surface-container-low/80 hover:border-secondary backdrop-blur-md rounded-xl p-space-md border border-secondary/40 shadow-sm relative overflow-hidden flex flex-col justify-between cursor-pointer transition-all active:scale-[0.99]">
-          <div class="absolute top-0 right-0 w-24 h-24 bg-secondary/10 rounded-full blur-xl pointer-events-none"></div>
+          class="bg-surface-container-low hover:border-outline-variant rounded-xl p-space-md border border-outline-variant/50 flex flex-col justify-between cursor-pointer transition-colors">
           <div class="flex justify-between items-start">
-            <span class="text-label-md font-label-md text-secondary font-semibold">Present Now</span>
-            <div class="w-8 h-8 rounded-lg bg-secondary-container/40 flex items-center justify-center text-secondary">
+            <span class="text-label-md font-label-md text-on-surface-variant font-medium">Present Now</span>
+            <div class="w-8 h-8 rounded-lg bg-surface-container flex items-center justify-center text-secondary">
               <span class="material-symbols-outlined text-lg">how_to_reg</span>
             </div>
           </div>
           <div class="my-2 flex items-baseline gap-3">
             <div id="stat-present-count"
               class="text-headline-lg font-headline-lg text-secondary font-extrabold tracking-tight">0</div>
-            <span
-              class="px-2 py-0.5 rounded text-label-sm font-label-sm bg-secondary/20 text-secondary font-bold flex items-center gap-1">
-              <span class="material-symbols-outlined text-xs">trending_up</span> Live Sync
-            </span>
           </div>
           <div
-            class="text-label-sm font-label-sm text-secondary flex items-center justify-between border-t border-outline-variant/40 pt-2 font-mono">
+            class="text-label-sm font-label-sm text-on-surface-variant flex items-center justify-between border-t border-outline-variant/40 pt-2 font-mono">
             <span id="stat-quorum-pct">Quorum: 0.0%</span>
-            <span>View Present →</span>
+            <span class="text-secondary">View Present →</span>
           </div>
         </div>
 
@@ -514,16 +508,10 @@
           class="p-space-md border-b border-outline-variant/60 flex flex-col md:flex-row justify-between items-stretch md:items-center gap-space-md">
           <div class="flex items-center gap-space-md">
             <div>
-              <h3 class="text-headline-sm font-headline-sm text-on-surface font-bold flex items-center gap-2">
-                <span>Real-Time Attendance Roster</span>
-                <span
-                  class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-label-sm font-label-sm bg-secondary/15 text-secondary border border-secondary/30">
-                  <span class="w-1.5 h-1.5 rounded-full bg-secondary animate-pulse"></span>
-                  Live Sync Active
-                </span>
+              <h3 class="text-headline-sm font-headline-sm text-on-surface font-bold">
+                Attendance Roster
               </h3>
-              <p class="text-body-sm font-body-sm text-on-surface-variant">Live acoustic stream incoming from student
-                mobile microphones</p>
+              <p class="text-body-sm font-body-sm text-on-surface-variant">Verified student check-ins and pending students for this session</p>
             </div>
           </div>
 
