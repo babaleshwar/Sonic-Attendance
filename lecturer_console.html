@@ -1492,7 +1492,7 @@
       setInterval(syncRoster, 2500);
     });
 
-    // course change
+    // course change (only updates selected course in UI; session starts only when Start Broadcast is clicked)
     async function onClassroomCourseChanged(courseCode) {
       try {
         const res = await fetch('/api/courses');
@@ -1500,27 +1500,11 @@
         const courses = raw.courses || raw;
         const course = courses.find(c => c.course_code === courseCode);
         if (course) {
-          // Start session for selected course
-          await fetch('/api/session/start', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              faculty_id: (savedFaculty && savedFaculty.faculty_id) ? savedFaculty.faculty_id : '',
-              faculty_name: (savedFaculty && savedFaculty.name) ? savedFaculty.name : 'Faculty Instructor',
-              subject_code: course.course_code,
-              subject_name: course.course_name,
-              room_no: course.room_no,
-              frequency_khz: Number((getSelectedBand().sync / 1000).toFixed(2))
-            })
-          });
-
-          // Update UI
           const headerTitle = document.getElementById('header-course-title') || document.querySelector('h1.text-headline-md');
           if (headerTitle) {
             headerTitle.textContent = `${course.course_code}: ${course.course_name} • ${course.room_no}`;
           }
-          syncSession();
-          syncRoster();
+          showToast(`Selected ${course.course_code}. Click Start Broadcast when ready.`, 'info', 'Course Selected');
         }
       } catch (e) {
         console.warn("Course switch error:", e);
@@ -1727,6 +1711,18 @@
       filterRosterTable();
     }
 
+    function previewStudentSelfie(usn, name, dataUrl) {
+      const ov = document.createElement('div');
+      ov.className = 'fixed inset-0 z-[999] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4';
+      ov.onclick = () => ov.remove();
+      ov.innerHTML = `<div class="bg-surface-container-low border border-secondary/40 rounded-2xl p-5 max-w-xs w-full text-center space-y-3" onclick="event.stopPropagation()">
+        <img src="${dataUrl}" class="w-48 h-48 mx-auto rounded-xl object-cover border-2 border-secondary shadow-lg" />
+        <div><div class="font-bold text-on-surface">${name}</div><div class="text-xs font-mono text-secondary">${usn}</div></div>
+        <button onclick="this.closest('.fixed').remove()" class="px-4 py-1.5 rounded-lg bg-secondary text-on-secondary text-xs font-bold cursor-pointer">Close</button>
+      </div>`;
+      document.body.appendChild(ov);
+    }
+
     function filterRosterTable() {
       const query = (document.getElementById('roster-search-input')?.value || '').trim().toLowerCase();
       const tbody = document.getElementById('roster-tbody');
@@ -1754,14 +1750,16 @@
             ? 'bg-secondary-container/40 text-secondary border border-secondary/30'
             : (isPending ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30' : 'bg-error-container/40 text-error border border-error/30');
           const dotClass = isPresent ? 'bg-secondary' : (isPending ? 'bg-amber-400' : 'bg-error');
+          const hasSelfie = Boolean(r.selfie_data && r.selfie_data.startsWith('data:image/'));
+          const avatarHtml = hasSelfie
+            ? `<img src="${r.selfie_data}" alt="${r.student_name}" onclick="previewStudentSelfie('${r.usn}','${r.student_name.replace(/'/g, '')}','${r.selfie_data}')" title="Click to enlarge live selfie" class="w-9 h-9 rounded-full object-cover border-2 border-secondary cursor-pointer hover:scale-110 transition-transform" />`
+            : `<div class="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center font-bold text-xs text-secondary border border-secondary/30">${initials}</div>`;
           return `
           <tr class="hover:bg-surface-container/60 transition-colors animate-fade-in">
             <td class="py-3.5 px-4 text-center font-mono text-outline">${String(idx + 1).padStart(2, '0')}</td>
             <td class="py-3.5 px-4">
               <div class="flex items-center gap-3">
-                <div class="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center font-bold text-xs text-secondary border border-secondary/30">
-                  ${initials}
-                </div>
+                ${avatarHtml}
                 <div class="flex flex-col">
                   <span class="font-bold text-on-surface text-body-md font-body-md">${r.student_name}</span>
                   <span class="font-mono text-xs text-primary font-semibold">${r.usn}</span>
@@ -1779,8 +1777,8 @@
             </td>
             <td class="py-3.5 px-4">
               <div class="flex items-center gap-1.5 text-xs text-on-surface font-mono">
-                <span class="material-symbols-outlined text-xs ${isPresent ? 'text-secondary' : 'text-outline'}">sensors</span>
-                <span>${isPresent ? 'Ultrasonic FSK' : 'Not Synced'}</span>
+                <span class="material-symbols-outlined text-xs ${isPresent ? 'text-secondary' : 'text-outline'}">${hasSelfie ? 'face' : 'sensors'}</span>
+                <span>${isPresent ? (hasSelfie ? 'Ultrasonic + Selfie ✓' : 'Ultrasonic (No Cam)') : 'Not Synced'}</span>
               </div>
             </td>
             <td class="py-3.5 px-4 text-center">

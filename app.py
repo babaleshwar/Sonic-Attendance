@@ -569,6 +569,7 @@ def init_db():
     ensure_column(cursor, "students", "webauthn_cred_id", "TEXT DEFAULT ''")
     ensure_column(cursor, "students", "webauthn_pub_key", "TEXT DEFAULT ''")
     ensure_column(cursor, "students", "webauthn_sign_count", "INTEGER DEFAULT 0")
+    ensure_column(cursor, "attendance_records", "selfie_data", "TEXT DEFAULT ''")
     ensure_column(cursor, "faculty", "email", "TEXT DEFAULT ''")
     ensure_column(cursor, "faculty", "auth_provider", "TEXT DEFAULT 'local'")
     ensure_column(cursor, "faculty", "google_sub", "TEXT DEFAULT ''")
@@ -2378,11 +2379,15 @@ def attendance_mark():
                 "message": "TOKEN REQUIRED"
             }), 400
 
+    selfie_data = str(data.get("selfie_data") or "").strip()
+    if not selfie_data.startswith("data:image/jpeg;base64,") or len(selfie_data) > 60000:
+        selfie_data = ""
+
     now_str = now_ist().strftime("%Y-%m-%d %I:%M:%S %p")
     cursor.execute("""
-    INSERT INTO attendance_records (session_id, usn, student_name, subject_code, timestamp, status, device_id, device_verified, acoustic_token)
-    VALUES (?, ?, ?, ?, ?, 'PRESENT', ?, 1, ?)
-    """, (session_id, usn, student["name"], subject_code, now_str, bound_device_id, assigned_token))
+    INSERT INTO attendance_records (session_id, usn, student_name, subject_code, timestamp, status, device_id, device_verified, acoustic_token, selfie_data)
+    VALUES (?, ?, ?, ?, ?, 'PRESENT', ?, 1, ?, ?)
+    """, (session_id, usn, student["name"], subject_code, now_str, bound_device_id, assigned_token, selfie_data))
     conn.commit()
     conn.close()
     try:
@@ -2438,6 +2443,7 @@ def session_roster():
                     "device_id": stu["bound_device_id"],
                     "device_verified": False,
                     "acoustic_token": "--",
+                    "selfie_data": "",
                     "branch": stu["branch"],
                     "semester": stu["semester"],
                 })
@@ -2445,7 +2451,7 @@ def session_roster():
 
     if not session:
         cursor.execute("""
-        SELECT r.record_id, r.usn, r.student_name, r.subject_code, r.timestamp, r.status, r.device_id, r.device_verified, r.acoustic_token, s.branch, s.semester
+        SELECT r.record_id, r.usn, r.student_name, r.subject_code, r.timestamp, r.status, r.device_id, r.device_verified, r.acoustic_token, COALESCE(r.selfie_data, '') as selfie_data, s.branch, s.semester
         FROM attendance_records r
         LEFT JOIN students s ON r.usn = s.usn
         WHERE substr(r.timestamp, 1, 10) = ?
@@ -2467,7 +2473,7 @@ def session_roster():
     session_id = session["session_id"]
     subject_code = session["subject_code"]
     cursor.execute("""
-    SELECT r.record_id, r.usn, r.student_name, r.subject_code, r.timestamp, r.status, r.device_id, r.device_verified, r.acoustic_token, s.branch, s.semester
+    SELECT r.record_id, r.usn, r.student_name, r.subject_code, r.timestamp, r.status, r.device_id, r.device_verified, r.acoustic_token, COALESCE(r.selfie_data, '') as selfie_data, s.branch, s.semester
     FROM attendance_records r
     LEFT JOIN students s ON r.usn = s.usn
     WHERE r.session_id = ?

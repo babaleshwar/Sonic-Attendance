@@ -747,6 +747,44 @@
       await performCheckinBackend('Manual Lecturer Token', val);
     }
 
+    async function captureFrontSelfie() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return '';
+      let stream = null;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 } },
+          audio: false
+        });
+        const video = document.createElement('video');
+        video.setAttribute('playsinline', '');
+        video.muted = true;
+        video.srcObject = stream;
+        await new Promise((resolve) => {
+          video.onloadedmetadata = () => {
+            video.play().then(() => setTimeout(resolve, 180)).catch(resolve);
+          };
+          setTimeout(resolve, 1200);
+        });
+        const vw = video.videoWidth || 240;
+        const vh = video.videoHeight || 240;
+        const size = Math.min(vw, vh);
+        const sx = Math.max(0, (vw - size) / 2);
+        const sy = Math.max(0, (vh - size) / 2);
+        const canvas = document.createElement('canvas');
+        canvas.width = 140;
+        canvas.height = 140;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(video, sx, sy, size, size, 0, 0, 140, 140);
+        return canvas.toDataURL('image/jpeg', 0.62);
+      } catch (e) {
+        return '';
+      } finally {
+        if (stream) {
+          stream.getTracks().forEach((t) => t.stop());
+        }
+      }
+    }
+
     // Core Backend Check-in
     async function performCheckinBackend(sourceDesc, manualToken = null) {
       const syncBtn = document.getElementById('attendanceBtn');
@@ -794,6 +832,10 @@
             payload.biometric_token = bio.biometric_token;
           }
         }
+
+        if (btnLabel) btnLabel.textContent = 'CAPTURING FACE...';
+        const selfieData = await captureFrontSelfie();
+        if (selfieData) payload.selfie_data = selfieData;
 
         let res = await fetch('/api/attendance/mark', {
           method: 'POST',
