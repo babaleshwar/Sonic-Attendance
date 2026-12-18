@@ -2126,32 +2126,45 @@ def session_start():
         if fac_row:
             faculty_id = fac_row["faculty_id"]
 
-    # Reuse an already-active session for the same subject unless force_new is requested
+    # Reuse an already-active or recent (<45 min) session for the same subject & lecturer
+    # so re-broadcasting in the same lecture never inflates "Classes Held" from 1 to 2.
     force_new = bool(data.get("force_new", False))
     if not force_new:
         cursor.execute(
-            "SELECT * FROM class_sessions WHERE is_active = 1 AND subject_code = ? ORDER BY created_at DESC LIMIT 1",
-            (subject_code,)
+            "SELECT * FROM class_sessions WHERE subject_code = ? AND faculty_id = ? ORDER BY created_at DESC LIMIT 1",
+            (subject_code, faculty_id)
         )
-        existing_active = cursor.fetchone()
-        if existing_active:
+        existing_recent = cursor.fetchone()
+        should_reuse = False
+        if existing_recent:
+            if existing_recent["is_active"]:
+                should_reuse = True
+            else:
+                try:
+                    seed_ts = int(str(existing_recent["secret_seed"]).rsplit("-", 1)[-1])
+                    if (int(time.time()) - seed_ts) < 2700:
+                        should_reuse = True
+                except Exception:
+                    pass
+        if should_reuse:
+            cursor.execute("UPDATE class_sessions SET is_active = 0 WHERE is_active = 1 AND session_id != ?", (existing_recent["session_id"],))
             cursor.execute(
-                "UPDATE class_sessions SET frequency_khz = ? WHERE session_id = ?",
-                (frequency_khz, existing_active["session_id"])
+                "UPDATE class_sessions SET is_active = 1, frequency_khz = ? WHERE session_id = ?",
+                (frequency_khz, existing_recent["session_id"])
             )
             conn.commit()
-            session_id = existing_active["session_id"]
-            secret_seed = existing_active["secret_seed"]
+            session_id = existing_recent["session_id"]
+            secret_seed = existing_recent["secret_seed"]
             conn.close()
             return jsonify({
                 "success": True,
-                "message": f"Resumed active broadcast for {existing_active['subject_name']} ({subject_code})",
+                "message": f"Resumed active broadcast for {existing_recent['subject_name']} ({subject_code})",
                 "session": {
                     "session_id": session_id,
-                    "faculty_id": existing_active["faculty_id"],
-                    "subject_code": existing_active["subject_code"],
-                    "subject_name": existing_active["subject_name"],
-                    "room_no": existing_active["room_no"],
+                    "faculty_id": existing_recent["faculty_id"],
+                    "subject_code": existing_recent["subject_code"],
+                    "subject_name": existing_recent["subject_name"],
+                    "room_no": existing_recent["room_no"],
                     "frequency_khz": frequency_khz,
                     "current_token": get_current_totp(secret_seed),
                     "seconds_left": get_token_seconds_left(),
