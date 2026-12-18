@@ -2143,14 +2143,15 @@ def session_start():
                 except Exception:
                     pass
         if should_reuse:
+            new_seed = f"SONIC-{existing_recent['session_id']}-{int(time.time())}-{random.randint(1000, 9999)}"
             cursor.execute("UPDATE class_sessions SET is_active = 0 WHERE is_active = 1 AND session_id != ?", (existing_recent["session_id"],))
             cursor.execute(
-                "UPDATE class_sessions SET is_active = 1, frequency_khz = ? WHERE session_id = ?",
-                (frequency_khz, existing_recent["session_id"])
+                "UPDATE class_sessions SET is_active = 1, secret_seed = ?, frequency_khz = ? WHERE session_id = ?",
+                (new_seed, frequency_khz, existing_recent["session_id"])
             )
             conn.commit()
             session_id = existing_recent["session_id"]
-            secret_seed = existing_recent["secret_seed"]
+            secret_seed = new_seed
             conn.close()
             return jsonify({
                 "success": True,
