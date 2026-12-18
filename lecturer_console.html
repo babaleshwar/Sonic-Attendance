@@ -304,9 +304,6 @@
                 <h2 class="text-headline-sm font-headline-sm text-on-surface font-bold">
                   Ultrasonic FSK Transmitter
                 </h2>
-                <p class="text-body-sm font-body-sm text-on-surface-variant">
-                  Live frequency spectrum and measured output signal
-                </p>
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 <select id="active-course-select" onchange="onClassroomCourseChanged(this.value)"
@@ -372,9 +369,6 @@
             <h3 class="text-headline-sm font-headline-sm text-on-surface font-bold">
               Session Acoustic Token
             </h3>
-            <p class="text-body-sm font-body-sm text-on-surface-variant mt-1">
-              Session-locked HMAC-SHA256 code active until you stop broadcast.
-            </p>
 
             <div
               class="my-6 flex items-center justify-around bg-surface-container-lowest rounded-xl p-space-md border border-outline-variant/40">
@@ -406,8 +400,7 @@
           </div>
 
           <div
-            class="mt-space-md pt-3 border-t border-outline-variant/40 flex items-center justify-between text-label-sm font-label-sm">
-            <span class="text-outline font-mono text-xs">QR backup for muted speakers</span>
+            class="mt-space-md pt-3 border-t border-outline-variant/40 flex items-center justify-end text-label-sm font-label-sm">
             <button onclick="openEmergencyQRModal()"
               class="text-secondary hover:underline font-semibold flex items-center gap-0.5 cursor-pointer">
               <span>Show Fallback QR</span>
@@ -511,7 +504,6 @@
               <h3 class="text-headline-sm font-headline-sm text-on-surface font-bold">
                 Attendance Roster
               </h3>
-              <p class="text-body-sm font-body-sm text-on-surface-variant">Verified student check-ins and pending students for this session</p>
             </div>
           </div>
 
@@ -577,9 +569,6 @@
           class="p-space-md bg-surface-container-lowest/70 border-t border-outline-variant/60 flex flex-col sm:flex-row justify-between items-center gap-space-sm text-body-sm font-body-sm text-on-surface-variant">
           <div>
             <span id="roster-footer-summary">Loading registered students count...</span>
-          </div>
-          <div class="text-xs font-mono text-outline">
-            Auto-synced to Excel (<code class="text-secondary">SonicAttend_Attendance_Master.xlsx</code>)
           </div>
         </div>
       </section>
