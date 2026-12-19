@@ -11,7 +11,7 @@
 
   <link href="https://fonts.googleapis.com" rel="preconnect" />
   <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect" />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&family=Orbitron:wght@600;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
 
   <script>
@@ -27,7 +27,6 @@
       vertical-align: middle;
       line-height: 1;
     }
-    .font-display { font-family: 'Orbitron', 'Space Grotesk', sans-serif; }
     .font-grotesk { font-family: 'Space Grotesk', 'Inter', sans-serif; }
 
     #bg-3d-particles {
@@ -41,47 +40,41 @@
     #hero-3d-stage {
       position: relative;
       width: 100%;
-      height: 440px;
+      height: 320px;
     }
     @media (min-width: 768px) {
-      #hero-3d-stage { height: 520px; }
-    }
-    .hero-wordmark {
-      font-family: 'Orbitron', sans-serif;
-      letter-spacing: 0.14em;
-      background: linear-gradient(180deg, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0.18) 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      user-select: none;
-    }
-    html.light-theme .hero-wordmark {
-      background: linear-gradient(180deg, rgba(15,23,42,0.92) 0%, rgba(15,23,42,0.22) 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
+      #hero-3d-stage { height: 380px; }
     }
     .card-3d {
+      position: relative;
+      --mx: 50%;
+      --my: 50%;
       transform-style: preserve-3d;
-      transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1), border-color 300ms ease, box-shadow 300ms ease;
+      transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1), border-color 280ms ease, box-shadow 280ms ease;
     }
+    .card-3d::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(300px circle at var(--mx) var(--my), rgba(249, 115, 22, 0.14), transparent 65%);
+      transition: opacity 250ms ease;
+    }
+    .card-3d:hover::before { opacity: 1; }
     .card-3d:hover {
       border-color: rgba(249, 115, 22, 0.45);
-      box-shadow: 0 24px 55px -20px rgba(249, 115, 22, 0.25);
-    }
-    .hex-core {
-      clip-path: polygon(25% 5%, 75% 5%, 100% 50%, 75% 95%, 25% 95%, 0% 50%);
-    }
-    .node-dot {
-      box-shadow: 0 0 14px rgba(249, 115, 22, 0.65);
+      box-shadow: 0 22px 48px -22px rgba(249, 115, 22, 0.25);
     }
   </style>
 </head>
 <body class="bg-[#050609] text-zinc-100 min-h-dvh font-['Inter',sans-serif] flex flex-col selection:bg-orange-500/30 antialiased overflow-x-hidden">
 
-  <!-- Interactive 3D Particle Starfield Background -->
   <canvas id="bg-3d-particles" aria-hidden="true"></canvas>
 
-  <header class="sticky top-0 z-50 border-b border-white/10 bg-[#050609]/75 backdrop-blur-xl">
-    <div class="max-w-6xl mx-auto px-5 py-3.5 flex items-center justify-between gap-4">
+  <header class="sticky top-0 z-50 border-b border-white/10 bg-[#050609]/80 backdrop-blur-xl">
+    <div class="max-w-5xl mx-auto px-5 py-3.5 flex items-center justify-between gap-4">
       <div class="flex items-center gap-3">
         <button id="sonic-theme-toggle" type="button" aria-label="Toggle day or night mode"></button>
         <a href="/" class="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 rounded-lg">
@@ -90,8 +83,7 @@
         </a>
       </div>
 
-      <nav aria-label="Primary" class="hidden md:flex items-center gap-7 text-xs font-medium text-zinc-400">
-        <a href="#architecture" class="hover:text-white transition-colors">3D Architecture</a>
+      <nav aria-label="Primary" class="hidden md:flex items-center gap-6 text-xs font-medium text-zinc-400">
         <a href="#portals" class="hover:text-white transition-colors">Portals</a>
         <a href="/login" class="hover:text-white transition-colors">Student</a>
         <a href="/faculty/login" class="hover:text-white transition-colors">Lecturer</a>
@@ -110,193 +102,85 @@
     </div>
   </header>
 
-  <main class="relative z-10 max-w-6xl w-full mx-auto px-5 pt-8 pb-16 flex-1 flex flex-col gap-24">
+  <main class="relative z-10 max-w-5xl w-full mx-auto px-5 pt-10 pb-14 flex-1 flex flex-col gap-14">
 
-    <!-- 3D Interactive Hero (XPRO BOTS / ROBO Inspired) -->
-    <section class="relative pt-4">
-      <div class="text-center mb-2">
-        <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.04] border border-white/10 text-[11px] font-mono text-zinc-300">
-          <span class="w-1.5 h-1.5 rounded-full bg-orange-400 animate-pulse"></span>
-          17.5–19.3 kHz • Ultrasonic + Biometric Classroom Engine
-        </span>
-      </div>
-
-      <!-- Giant Title + Interactive 3D Centerpiece -->
-      <div id="hero-3d-stage" class="flex items-center justify-center">
-        <h1 class="hero-wordmark absolute inset-x-0 top-6 md:top-10 text-center text-4xl sm:text-6xl md:text-8xl font-black uppercase pointer-events-none z-0">
-          SONICATTEND
+    <!-- Clean 3D Hero -->
+    <section class="grid grid-cols-1 md:grid-cols-12 items-center gap-8">
+      <div class="md:col-span-6 space-y-5 text-center md:text-left">
+        <h1 class="text-4xl sm:text-5xl font-bold font-grotesk tracking-tight text-white leading-[1.1]">
+          Classroom Attendance via <span class="text-orange-400">Inaudible Sound</span>
         </h1>
-        <canvas id="hero-3d-canvas" class="relative z-10 w-full h-full cursor-grab active:cursor-grabbing"></canvas>
+        <p class="text-zinc-400 text-sm sm:text-base max-w-md mx-auto md:mx-0 leading-relaxed">
+          Verify presence in seconds using ultrasonic audio, phone fingerprint, and live selfie check-in.
+        </p>
+        <div class="flex flex-wrap items-center justify-center md:justify-start gap-3 pt-1">
+          <a href="/login"
+            class="px-5 py-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-xs sm:text-sm font-semibold text-white transition-all">
+            Student Sign In
+          </a>
+          <a href="/faculty/login"
+            class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-gradient-to-b from-orange-400 to-orange-600 hover:brightness-110 text-xs sm:text-sm font-semibold text-white shadow-[0_6px_26px_rgba(249,115,22,0.4)] transition-all">
+            <span>Lecturer Console</span>
+            <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+          </a>
+        </div>
       </div>
 
-      <!-- Split Hero Footer Bar (Matching Video Reference) -->
-      <div class="grid grid-cols-1 md:grid-cols-12 items-end gap-6 pt-2 border-t border-white/10">
-        <div class="md:col-span-5 space-y-1.5 pt-4">
-          <p class="text-[11px] font-mono uppercase tracking-widest text-orange-400">VSMSRKITE • CSE</p>
-          <h2 class="text-2xl sm:text-3xl font-bold font-grotesk text-white leading-tight">
-            Shaping the Future of<br />Proxy-Proof Attendance
-          </h2>
-        </div>
+      <div id="hero-3d-stage" class="md:col-span-6 flex items-center justify-center">
+        <canvas id="hero-3d-canvas" class="w-full h-full cursor-grab active:cursor-grabbing"></canvas>
+      </div>
+    </section>
 
-        <div class="md:col-span-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-4">
-          <p class="text-xs sm:text-sm text-zinc-400 max-w-sm leading-relaxed">
-            Move your cursor to interact with the 3D ultrasonic core. Broadcast inaudible sound from any laptop and verify students with fingerprint &amp; live selfie in seconds.
+    <!-- Clean Portals -->
+    <section id="portals" aria-label="Portals" class="grid grid-cols-1 md:grid-cols-2 gap-5 max-w-4xl mx-auto w-full">
+      <div class="card-3d rounded-2xl bg-[#0b0d13]/90 border border-white/10 p-6 flex flex-col justify-between gap-5">
+        <div class="space-y-2.5">
+          <div class="w-10 h-10 rounded-xl bg-orange-500/10 border border-orange-500/25 flex items-center justify-center text-orange-400">
+            <span class="material-symbols-outlined text-xl">school</span>
+          </div>
+          <h2 class="text-lg font-semibold text-white">Student</h2>
+          <p class="text-xs text-zinc-400 leading-relaxed">
+            Sign in with Email, USN, or Fingerprint to mark attendance and view monthly averages.
           </p>
-          <div class="flex items-center gap-2.5 shrink-0">
-            <a href="/login"
-              class="px-4 py-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-xs font-semibold text-white transition-all">
-              Student Login
-            </a>
-            <a href="/faculty/login"
-              class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-gradient-to-b from-orange-400 to-orange-600 hover:brightness-110 text-xs font-semibold text-white shadow-[0_6px_26px_rgba(249,115,22,0.4)] transition-all">
-              <span>Launch Console</span>
-              <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
-            </a>
-          </div>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <a href="/login"
+            class="flex-1 py-2.5 px-4 rounded-lg bg-gradient-to-b from-orange-400 to-orange-600 hover:brightness-110 text-white font-semibold text-xs text-center transition-all">
+            Sign In
+          </a>
+          <a href="/register"
+            class="flex-1 py-2.5 px-4 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-zinc-200 font-medium text-xs text-center border border-white/10 transition-colors">
+            Register
+          </a>
         </div>
       </div>
-    </section>
 
-    <!-- 6-Node Hexagonal 3D Architecture (Matching Video Frame 3) -->
-    <section id="architecture" class="space-y-10">
-      <div class="text-center space-y-2">
-        <span class="text-[11px] font-mono uppercase tracking-[0.2em] text-orange-400">6-Layer Security Mesh</span>
-        <h2 class="text-2xl sm:text-4xl font-bold font-grotesk text-white">Connected Verification Core</h2>
-      </div>
-
-      <div class="relative rounded-3xl bg-white/[0.02] border border-white/10 p-6 sm:p-10 overflow-hidden">
-        <div class="grid grid-cols-1 md:grid-cols-3 items-center gap-8">
-
-          <!-- Left 3 Nodes -->
-          <div class="space-y-5">
-            <div class="card-3d rounded-xl bg-[#0b0d13]/90 border border-white/10 p-4 flex items-center justify-between gap-3">
-              <div>
-                <div class="text-xs font-bold text-white">Ultrasonic FSK Audio</div>
-                <div class="text-[11px] text-zinc-400">17.5–19.3 kHz + 19.5 kHz peak</div>
-              </div>
-              <span class="w-2.5 h-2.5 rounded-full bg-orange-400 node-dot shrink-0"></span>
-            </div>
-            <div class="card-3d rounded-xl bg-[#0b0d13]/90 border border-white/10 p-4 flex items-center justify-between gap-3">
-              <div>
-                <div class="text-xs font-bold text-white">Session-Locked Token</div>
-                <div class="text-[11px] text-zinc-400">HMAC-SHA256 per broadcast</div>
-              </div>
-              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 node-dot shrink-0"></span>
-            </div>
-            <div class="card-3d rounded-xl bg-[#0b0d13]/90 border border-white/10 p-4 flex items-center justify-between gap-3">
-              <div>
-                <div class="text-xs font-bold text-white">1-Device UUID Bind</div>
-                <div class="text-[11px] text-zinc-400">IndexedDB + Signed Cookie</div>
-              </div>
-              <span class="w-2.5 h-2.5 rounded-full bg-orange-400 node-dot shrink-0"></span>
-            </div>
+      <div class="card-3d rounded-2xl bg-[#0b0d13]/90 border border-white/10 p-6 flex flex-col justify-between gap-5">
+        <div class="space-y-2.5">
+          <div class="w-10 h-10 rounded-xl bg-orange-500/10 border border-orange-500/25 flex items-center justify-center text-orange-400">
+            <span class="material-symbols-outlined text-xl">co_present</span>
           </div>
-
-          <!-- Center Hexagon Core -->
-          <div class="flex flex-col items-center justify-center py-4">
-            <div class="relative w-44 h-44 flex items-center justify-center">
-              <div class="absolute inset-0 hex-core bg-gradient-to-br from-orange-500/25 via-transparent to-emerald-500/20 animate-pulse"></div>
-              <div class="w-36 h-36 hex-core bg-[#0d1017] border border-white/20 flex flex-col items-center justify-center text-center p-4 shadow-2xl">
-                <span class="material-symbols-outlined text-4xl text-orange-400 mb-1">graphic_eq</span>
-                <span class="font-display text-xs font-bold tracking-wider text-white">SONIC CORE</span>
-                <span class="text-[10px] font-mono text-emerald-400 mt-0.5">ACTIVE SHIELD</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Right 3 Nodes -->
-          <div class="space-y-5">
-            <div class="card-3d rounded-xl bg-[#0b0d13]/90 border border-white/10 p-4 flex items-center gap-3">
-              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 node-dot shrink-0"></span>
-              <div>
-                <div class="text-xs font-bold text-white">WebAuthn Fingerprint</div>
-                <div class="text-[11px] text-zinc-400">ECDSA P-256 hardware verify</div>
-              </div>
-            </div>
-            <div class="card-3d rounded-xl bg-[#0b0d13]/90 border border-white/10 p-4 flex items-center gap-3">
-              <span class="w-2.5 h-2.5 rounded-full bg-orange-400 node-dot shrink-0"></span>
-              <div>
-                <div class="text-xs font-bold text-white">Live Selfie Audit</div>
-                <div class="text-[11px] text-zinc-400">Front-cam capture in roster</div>
-              </div>
-            </div>
-            <div class="card-3d rounded-xl bg-[#0b0d13]/90 border border-white/10 p-4 flex items-center gap-3">
-              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 node-dot shrink-0"></span>
-              <div>
-                <div class="text-xs font-bold text-white">3-Sheet Excel Sync</div>
-                <div class="text-[11px] text-zinc-400">Monthly &amp; lecturer averages</div>
-              </div>
-            </div>
-          </div>
-
+          <h2 class="text-lg font-semibold text-white">Lecturer</h2>
+          <p class="text-xs text-zinc-400 leading-relaxed">
+            Start ultrasonic broadcast, track live check-ins, and download Excel reports.
+          </p>
+        </div>
+        <div class="flex">
+          <a href="/faculty/login"
+            class="w-full py-2.5 px-4 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-white font-semibold text-xs text-center border border-orange-500/35 transition-colors">
+            Faculty Sign In
+          </a>
         </div>
       </div>
-    </section>
-
-    <!-- 3D Tilt Portals -->
-    <section id="portals" aria-label="Portals" class="space-y-8">
-      <div class="text-center space-y-1.5">
-        <h2 class="text-2xl sm:text-3xl font-bold font-grotesk text-white">Choose Your Portal</h2>
-        <p class="text-xs sm:text-sm text-zinc-400">Direct access for students and lecturers using bound credentials.</p>
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto">
-        <div class="card-3d rounded-2xl bg-[#0b0d13]/90 border border-white/10 p-6 flex flex-col justify-between gap-6">
-          <div class="space-y-3">
-            <div class="w-10 h-10 rounded-xl bg-orange-500/10 border border-orange-500/25 flex items-center justify-center text-orange-400">
-              <span class="material-symbols-outlined text-xl">school</span>
-            </div>
-            <h3 class="text-lg font-semibold text-white">Student Attendance</h3>
-            <p class="text-xs text-zinc-400 leading-relaxed">
-              Sign in with Gmail, USN, or Fingerprint, decode the live ultrasonic signal, and track your subject-wise monthly averages.
-            </p>
-          </div>
-          <div class="flex flex-col sm:flex-row gap-2.5">
-            <a href="/login"
-              class="flex-1 py-2.5 px-4 rounded-lg bg-gradient-to-b from-orange-400 to-orange-600 hover:brightness-110 text-white font-semibold text-xs text-center transition-all">
-              Sign In
-            </a>
-            <a href="/register"
-              class="flex-1 py-2.5 px-4 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-zinc-200 font-medium text-xs text-center border border-white/10 transition-colors">
-              Create Account
-            </a>
-          </div>
-        </div>
-
-        <div class="card-3d rounded-2xl bg-[#0b0d13]/90 border border-white/10 p-6 flex flex-col justify-between gap-6">
-          <div class="space-y-3">
-            <div class="w-10 h-10 rounded-xl bg-orange-500/10 border border-orange-500/25 flex items-center justify-center text-orange-400">
-              <span class="material-symbols-outlined text-xl">co_present</span>
-            </div>
-            <h3 class="text-lg font-semibold text-white">Lecturer Command Console</h3>
-            <p class="text-xs text-zinc-400 leading-relaxed">
-              Broadcast ultrasonic tokens, monitor live selfie check-ins, approve device re-binds, and export 3-sheet Excel reports.
-            </p>
-          </div>
-          <div class="flex">
-            <a href="/faculty/login"
-              class="w-full py-2.5 px-4 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-white font-semibold text-xs text-center border border-orange-500/35 transition-colors">
-              Faculty Sign In
-            </a>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Giant Brand Footer Watermark (Matching Video Frame 4) -->
-    <section class="pt-6 text-center space-y-3">
-      <div class="hero-wordmark text-5xl sm:text-7xl md:text-8xl font-black tracking-[0.18em] opacity-80">
-        SONIC
-      </div>
-      <p class="text-xs text-zinc-500">
-        SonicAttend • VSM's S.R. Kittoor Institute of Technology, Nipani • Dept of Computer Science &amp; Engineering
-      </p>
     </section>
 
   </main>
 
+  <footer class="relative z-10 border-t border-white/10 py-5 px-5 text-center text-xs text-zinc-500">
+    VSMSRKITE Nipani • Dept of Computer Science &amp; Engineering
+  </footer>
+
   <script>
-    // 1. Auth session header button
     window.addEventListener('DOMContentLoaded', async () => {
       try {
         const res = await fetch('/api/auth/me');
@@ -312,27 +196,28 @@
       } catch (e) {}
     });
 
-    // 2. Interactive 3D Mouse-Tilt Cards
     document.querySelectorAll('.card-3d').forEach((card) => {
       card.addEventListener('mousemove', (e) => {
         const rect = card.getBoundingClientRect();
+        const px = ((e.clientX - rect.left) / rect.width) * 100;
+        const py = ((e.clientY - rect.top) / rect.height) * 100;
+        card.style.setProperty('--mx', `${px.toFixed(1)}%`);
+        card.style.setProperty('--my', `${py.toFixed(1)}%`);
         const x = (e.clientX - rect.left) / rect.width - 0.5;
         const y = (e.clientY - rect.top) / rect.height - 0.5;
-        card.style.transform = `perspective(900px) rotateY(${(x * 8).toFixed(2)}deg) rotateX(${(-y * 8).toFixed(2)}deg) translateY(-2px)`;
+        card.style.transform = `perspective(900px) rotateY(${(x * 7).toFixed(2)}deg) rotateX(${(-y * 7).toFixed(2)}deg) translateY(-2px)`;
       });
       card.addEventListener('mouseleave', () => {
         card.style.transform = '';
       });
     });
 
-    // 3. Interactive Three.js 3D Particle Starfield + 3D Ultrasonic Core
     (function init3DScene() {
       if (!window.THREE) return;
       const bgCanvas = document.getElementById('bg-3d-particles');
       const heroCanvas = document.getElementById('hero-3d-canvas');
       if (!bgCanvas || !heroCanvas) return;
 
-      // Background 3D Particles
       const bgRenderer = new THREE.WebGLRenderer({ canvas: bgCanvas, alpha: true, antialias: true });
       bgRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       bgRenderer.setSize(window.innerWidth, window.innerHeight);
@@ -340,7 +225,7 @@
       const bgCamera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
       bgCamera.position.z = 12;
 
-      const count = 750;
+      const count = 280;
       const pos = new Float32Array(count * 3);
       for (let i = 0; i < count * 3; i += 3) {
         pos[i] = (Math.random() - 0.5) * 32;
@@ -349,20 +234,19 @@
       }
       const pGeo = new THREE.BufferGeometry();
       pGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      const pMat = new THREE.PointsMaterial({ color: 0xfb923c, size: 0.065, transparent: true, opacity: 0.7 });
+      const pMat = new THREE.PointsMaterial({ color: 0xfb923c, size: 0.036, transparent: true, opacity: 0.35 });
       const points = new THREE.Points(pGeo, pMat);
       bgScene.add(points);
 
-      // Hero 3D Ultrasonic Core + Orbiting Rings
       const heroRenderer = new THREE.WebGLRenderer({ canvas: heroCanvas, alpha: true, antialias: true });
       heroRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       const heroScene = new THREE.Scene();
       const heroCamera = new THREE.PerspectiveCamera(45, heroCanvas.clientWidth / Math.max(1, heroCanvas.clientHeight), 0.1, 100);
-      heroCamera.position.z = 6.2;
+      heroCamera.position.z = 6.0;
 
       const resizeHero = () => {
-        const w = heroCanvas.clientWidth || 600;
-        const h = heroCanvas.clientHeight || 440;
+        const w = heroCanvas.clientWidth || 440;
+        const h = heroCanvas.clientHeight || 340;
         heroRenderer.setSize(w, h, false);
         heroCamera.aspect = w / Math.max(1, h);
         heroCamera.updateProjectionMatrix();
@@ -376,18 +260,24 @@
       const coreGroup = new THREE.Group();
       heroScene.add(coreGroup);
 
-      const coreGeo = new THREE.IcosahedronGeometry(1.28, 1);
-      const coreWire = new THREE.Mesh(coreGeo, new THREE.MeshBasicMaterial({ color: 0xf97316, wireframe: true, transparent: true, opacity: 0.88 }));
+      const coreWire = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(1.25, 1),
+        new THREE.MeshBasicMaterial({ color: 0xf97316, wireframe: true, transparent: true, opacity: 0.85 })
+      );
       const innerOrb = new THREE.Mesh(
-        new THREE.SphereGeometry(0.74, 24, 24),
-        new THREE.MeshBasicMaterial({ color: 0x10b981, wireframe: true, transparent: true, opacity: 0.5 })
+        new THREE.SphereGeometry(0.7, 22, 22),
+        new THREE.MeshBasicMaterial({ color: 0x10b981, wireframe: true, transparent: true, opacity: 0.45 })
       );
       coreGroup.add(coreWire, innerOrb);
 
-      const ringMat1 = new THREE.MeshBasicMaterial({ color: 0xfb923c, transparent: true, opacity: 0.55 });
-      const ringMat2 = new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.4 });
-      const ring1 = new THREE.Mesh(new THREE.TorusGeometry(1.85, 0.022, 12, 90), ringMat1);
-      const ring2 = new THREE.Mesh(new THREE.TorusGeometry(2.25, 0.018, 12, 90), ringMat2);
+      const ring1 = new THREE.Mesh(
+        new THREE.TorusGeometry(1.8, 0.02, 12, 90),
+        new THREE.MeshBasicMaterial({ color: 0xfb923c, transparent: true, opacity: 0.5 })
+      );
+      const ring2 = new THREE.Mesh(
+        new THREE.TorusGeometry(2.15, 0.016, 12, 90),
+        new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.35 })
+      );
       ring1.rotation.x = Math.PI * 0.36;
       ring2.rotation.y = Math.PI * 0.32;
       ring2.rotation.x = -Math.PI * 0.25;
@@ -405,9 +295,9 @@
         curMouseX += (targetMouseX - curMouseX) * 0.05;
         curMouseY += (targetMouseY - curMouseY) * 0.05;
 
-        points.rotation.y += 0.0007;
-        points.rotation.x = curMouseY * 0.08;
-        points.position.x = -curMouseX * 0.4;
+        points.rotation.y += 0.0005;
+        points.rotation.x = curMouseY * 0.06;
+        points.position.x = -curMouseX * 0.3;
 
         coreWire.rotation.y += 0.0055;
         coreWire.rotation.x += 0.0025;
