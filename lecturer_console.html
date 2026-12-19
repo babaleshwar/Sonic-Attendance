@@ -142,12 +142,51 @@
     }
 
     .console-3d-card {
+      position: relative;
       transform-style: preserve-3d;
+      --mx: 50%;
+      --my: 50%;
+      background-color: #0b0d13 !important;
+      border-color: rgba(255, 255, 255, 0.09) !important;
       transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1), border-color 280ms ease, box-shadow 280ms ease;
     }
+    .console-3d-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(320px circle at var(--mx) var(--my), rgba(249, 115, 22, 0.16), transparent 65%);
+      transition: opacity 260ms ease;
+    }
+    .console-3d-card:hover::before {
+      opacity: 1;
+    }
     .console-3d-card:hover {
-      border-color: rgba(78, 222, 163, 0.45);
-      box-shadow: 0 20px 45px -20px rgba(78, 222, 163, 0.22);
+      border-color: rgba(249, 115, 22, 0.45) !important;
+      box-shadow: 0 22px 48px -22px rgba(249, 115, 22, 0.32), inset 0 -1px 0 rgba(249, 115, 22, 0.35);
+    }
+    .redsun-panel {
+      position: relative;
+      --mx: 50%;
+      --my: 50%;
+      background: linear-gradient(180deg, rgba(16, 18, 25, 0.94) 0%, rgba(10, 11, 16, 0.98) 100%) !important;
+      border-color: rgba(255, 255, 255, 0.09) !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 24px 50px -24px rgba(0, 0, 0, 0.85);
+    }
+    .redsun-panel::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(420px circle at var(--mx) var(--my), rgba(249, 115, 22, 0.11), transparent 65%);
+      transition: opacity 300ms ease;
+    }
+    .redsun-panel:hover::before {
+      opacity: 1;
     }
   </style>
 </head>
@@ -316,7 +355,7 @@
 
         <!-- Left: Ultrasound Acoustic Beacon -->
         <div
-          class="lg:col-span-7 bg-surface-container-low/80 backdrop-blur-md rounded-xl p-space-lg border border-secondary/30 shadow-lg relative overflow-hidden flex flex-col justify-between">
+          class="redsun-panel lg:col-span-7 bg-surface-container-low/80 backdrop-blur-md rounded-xl p-space-lg border border-secondary/30 shadow-lg relative overflow-hidden flex flex-col justify-between">
 
           <div>
             <div class="flex flex-wrap justify-between items-center gap-3 mb-space-md">
@@ -366,7 +405,7 @@
               <span id="broadcast-glow"
                 class="hidden"></span>
               <button id="btn-status-pill" onclick="toggleBroadcast()"
-                class="relative px-4 py-2 rounded-lg bg-secondary text-on-secondary font-semibold text-sm flex items-center gap-2 hover:opacity-95 active:scale-[0.99] transition-all cursor-pointer">
+                class="relative px-4 py-2 rounded-lg bg-gradient-to-b from-orange-400 to-orange-600 text-white font-semibold text-sm flex items-center gap-2 hover:brightness-110 shadow-[0_6px_22px_rgba(249,115,22,0.35)] active:scale-[0.99] transition-all cursor-pointer">
                 <span class="material-symbols-outlined text-[18px]">sensors</span>
                 <span id="pill-broadcast-text">Start Broadcast</span>
               </button>
@@ -376,7 +415,7 @@
 
         <!-- Right: Session Acoustic Token -->
         <div
-          class="lg:col-span-5 bg-surface-container-low rounded-xl p-space-lg border border-outline-variant/50 flex flex-col justify-between relative">
+          class="redsun-panel lg:col-span-5 bg-surface-container-low rounded-xl p-space-lg border border-outline-variant/50 flex flex-col justify-between relative">
           <div>
 
             <h3 class="text-headline-sm font-headline-sm text-on-surface font-bold">
@@ -507,7 +546,7 @@
       </section>
 
       <section
-        class="bg-surface-container-low/80 backdrop-blur-md rounded-xl border border-outline-variant/60 shadow-lg flex flex-col overflow-hidden"
+        class="redsun-panel bg-surface-container-low/80 backdrop-blur-md rounded-xl border border-outline-variant/60 shadow-lg flex flex-col overflow-hidden"
         id="roster">
 
         <div
@@ -1824,15 +1863,21 @@
   </script>
   <script>
     (function initConsole3D() {
-      document.querySelectorAll('.console-3d-card').forEach((card) => {
+      document.querySelectorAll('.console-3d-card, .redsun-panel').forEach((card) => {
         card.addEventListener('mousemove', (e) => {
           const rect = card.getBoundingClientRect();
-          const x = (e.clientX - rect.left) / rect.width - 0.5;
-          const y = (e.clientY - rect.top) / rect.height - 0.5;
-          card.style.transform = `perspective(900px) rotateY(${(x * 7).toFixed(2)}deg) rotateX(${(-y * 7).toFixed(2)}deg) translateY(-2px)`;
+          const px = ((e.clientX - rect.left) / rect.width) * 100;
+          const py = ((e.clientY - rect.top) / rect.height) * 100;
+          card.style.setProperty('--mx', `${px.toFixed(1)}%`);
+          card.style.setProperty('--my', `${py.toFixed(1)}%`);
+          if (card.classList.contains('console-3d-card')) {
+            const x = (e.clientX - rect.left) / rect.width - 0.5;
+            const y = (e.clientY - rect.top) / rect.height - 0.5;
+            card.style.transform = `perspective(900px) rotateY(${(x * 7).toFixed(2)}deg) rotateX(${(-y * 7).toFixed(2)}deg) translateY(-2px)`;
+          }
         });
         card.addEventListener('mouseleave', () => {
-          card.style.transform = '';
+          if (card.classList.contains('console-3d-card')) card.style.transform = '';
         });
       });
 
@@ -1855,7 +1900,7 @@
       }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      const mat = new THREE.PointsMaterial({ color: 0x4edea3, size: 0.055, transparent: true, opacity: 0.5 });
+      const mat = new THREE.PointsMaterial({ color: 0xf97316, size: 0.055, transparent: true, opacity: 0.52 });
       const pts = new THREE.Points(geo, mat);
       scene.add(pts);
 
