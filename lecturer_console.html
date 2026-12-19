@@ -1753,12 +1753,8 @@
       } else {
         tbody.innerHTML = currentRosterRecords.length === 0 ? `
         <tr>
-          <td colspan="6" class="py-12 text-center text-on-surface-variant font-mono">
-            <div class="flex flex-col items-center justify-center gap-2">
-              <span class="material-symbols-outlined text-4xl text-secondary animate-pulse">hearing</span>
-              <span class="text-sm font-semibold text-on-surface">Live Ultrasonic Roster Ready</span>
-              <span class="text-xs text-outline">No students checked in yet. Waiting for acoustic sync...</span>
-            </div>
+          <td colspan="6" class="py-10 text-center text-on-surface-variant text-xs">
+            No attendance records yet.
           </td>
         </tr>
       ` : `
