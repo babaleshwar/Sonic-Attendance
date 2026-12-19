@@ -213,8 +213,6 @@
             <div class="flex items-center gap-1.5 sm:gap-2">
               <span
                 class="text-base sm:text-lg font-bold text-on-surface tracking-tight leading-tight">SonicAttend</span>
-              <span
-                class="text-[10px] font-medium px-2 py-0.5 rounded bg-surface-container border border-outline-variant/50 text-on-surface-variant">Faculty</span>
             </div>
             <span class="text-[11px] text-on-surface-variant font-medium leading-none truncate">VSMSRKITE Nipani • Dept
               of Computer Science & Engineering</span>
@@ -230,11 +228,7 @@
 
       <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
 
-        <div id="nav-beacon-chip"
-          class="hidden md:flex items-center gap-1.5 px-2.5 py-1 bg-surface-container rounded-full border border-outline-variant/30 shadow-inner">
-          <span class="w-2 h-2 rounded-full bg-outline"></span>
-          <span class="text-[11px] font-mono text-outline font-bold tracking-wider">BEACON STANDBY</span>
-        </div>
+        <div id="nav-beacon-chip" class="hidden"></div>
 
         <a href="/" title="SonicAttend Home Hub"
           class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-outline-variant/40 hover:bg-surface-container text-on-surface-variant hover:text-on-surface text-xs font-medium transition-colors">
@@ -459,81 +453,55 @@
       <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-md">
 
         <div onclick="activateStatCard('all')" role="button" tabindex="0"
-          class="console-3d-card bg-surface-container-low/80 hover:border-primary/60 backdrop-blur-md rounded-xl p-space-md border border-outline-variant/60 shadow-sm flex flex-col justify-between cursor-pointer transition-all active:scale-[0.99]">
+          class="console-3d-card rounded-xl p-space-md border flex flex-col justify-between cursor-pointer active:scale-[0.99]">
           <div class="flex justify-between items-start">
             <span class="text-label-md font-label-md text-on-surface-variant font-medium">Total Enrolled</span>
-            <div class="w-8 h-8 rounded-lg bg-surface-container flex items-center justify-center text-primary">
-              <span class="material-symbols-outlined text-lg">school</span>
-            </div>
+            <span class="material-symbols-outlined text-lg text-on-surface-variant">school</span>
           </div>
-          <div class="my-2">
+          <div class="mt-3">
             <div id="stat-total-count"
               class="text-headline-lg font-headline-lg text-on-surface font-extrabold tracking-tight">0</div>
-            <p id="stat-roster-sub" class="text-body-sm font-body-sm text-on-surface-variant mt-0.5">Click to view all students</p>
-          </div>
-          <div
-            class="text-label-sm font-label-sm text-primary flex items-center justify-between border-t border-outline-variant/40 pt-2 font-mono">
-            <span>View Full Roster</span>
-            <span class="material-symbols-outlined text-xs">arrow_forward</span>
           </div>
         </div>
 
         <div onclick="activateStatCard('present')" role="button" tabindex="0"
-          class="console-3d-card bg-surface-container-low/90 hover:border-outline-variant rounded-xl p-space-md border border-outline-variant/50 flex flex-col justify-between cursor-pointer transition-colors">
+          class="console-3d-card rounded-xl p-space-md border flex flex-col justify-between cursor-pointer active:scale-[0.99]">
           <div class="flex justify-between items-start">
-            <span class="text-label-md font-label-md text-on-surface-variant font-medium">Present Now</span>
-            <div class="w-8 h-8 rounded-lg bg-surface-container flex items-center justify-center text-secondary">
-              <span class="material-symbols-outlined text-lg">how_to_reg</span>
-            </div>
+            <span class="text-label-md font-label-md text-on-surface-variant font-medium">Present</span>
+            <span class="material-symbols-outlined text-lg text-secondary">how_to_reg</span>
           </div>
-          <div class="my-2 flex items-baseline gap-3">
+          <div class="mt-3 flex items-baseline justify-between">
             <div id="stat-present-count"
               class="text-headline-lg font-headline-lg text-secondary font-extrabold tracking-tight">0</div>
-          </div>
-          <div
-            class="text-label-sm font-label-sm text-on-surface-variant flex items-center justify-between border-t border-outline-variant/40 pt-2 font-mono">
-            <span id="stat-quorum-pct">Quorum: 0.0%</span>
-            <span class="text-secondary">View Present →</span>
+            <span id="stat-quorum-pct" class="text-xs font-mono text-on-surface-variant">0.0%</span>
           </div>
         </div>
 
         <div onclick="activateStatCard('pending')" role="button" tabindex="0"
-          class="console-3d-card bg-surface-container-low/80 hover:border-error/60 backdrop-blur-md rounded-xl p-space-md border border-outline-variant/60 shadow-sm flex flex-col justify-between cursor-pointer transition-all active:scale-[0.99]">
+          class="console-3d-card rounded-xl p-space-md border flex flex-col justify-between cursor-pointer active:scale-[0.99]">
           <div class="flex justify-between items-start">
             <span class="text-label-md font-label-md text-on-surface-variant font-medium">Absent / Pending</span>
-            <div class="w-8 h-8 rounded-lg bg-surface-container flex items-center justify-center text-error">
-              <span class="material-symbols-outlined text-lg">person_off</span>
-            </div>
+            <span class="material-symbols-outlined text-lg text-error">person_off</span>
           </div>
-          <div class="my-2 flex items-baseline gap-2">
+          <div class="mt-3 flex items-baseline justify-between">
             <div id="stat-absent-count"
               class="text-headline-lg font-headline-lg text-on-surface font-extrabold tracking-tight">0</div>
-            <span class="text-body-sm font-body-sm text-outline">Pending sync</span>
-          </div>
-          <div
-            class="flex items-center justify-between border-t border-outline-variant/40 pt-2 text-label-sm font-label-sm font-mono">
-            <span id="stat-absent-pending" class="text-error/90 font-medium">0 pending</span>
-            <span class="text-error/80">View Pending →</span>
+            <span id="stat-absent-pending" class="text-xs font-mono text-error/80">0 pending</span>
           </div>
         </div>
 
-        <!-- REAL 4TH CARD: Ultrasound Acoustic Carrier -->
         <div onclick="activateStatCard('sound')" role="button" tabindex="0"
-          class="console-3d-card bg-surface-container-low/80 hover:border-secondary backdrop-blur-md rounded-xl p-space-md border border-outline-variant/60 shadow-sm flex flex-col justify-between cursor-pointer transition-all active:scale-[0.99]">
+          class="console-3d-card rounded-xl p-space-md border flex flex-col justify-between cursor-pointer active:scale-[0.99]">
           <div class="flex justify-between items-start">
-            <span class="text-label-md font-label-md text-secondary font-semibold">Sound Frequency</span>
-            <div class="w-8 h-8 rounded-lg bg-secondary-container/30 flex items-center justify-center text-secondary">
-              <span class="material-symbols-outlined text-lg">sensors</span>
+            <span class="text-label-md font-label-md text-on-surface-variant font-medium">Frequency</span>
+            <span class="material-symbols-outlined text-lg text-orange-400">sensors</span>
+          </div>
+          <div class="mt-3">
+            <div id="stat-freq-display" class="text-xl font-bold text-on-surface tracking-tight">17.5–19.5 kHz</div>
+            <div class="flex items-center justify-between mt-1 text-xs font-mono text-on-surface-variant">
+              <span id="stat-db-live">Standby</span>
+              <span id="stat-frames-sent">0 Frames</span>
             </div>
-          </div>
-          <div class="my-2">
-            <div id="stat-freq-display" class="text-headline-lg font-headline-lg text-secondary font-extrabold tracking-tight">17.5–19.5 kHz</div>
-            <p id="stat-db-live" class="text-body-sm font-body-sm text-on-surface-variant mt-0.5">Standby (Ready)</p>
-          </div>
-          <div
-            class="text-label-sm font-label-sm text-outline flex items-center justify-between border-t border-outline-variant/40 pt-2 font-mono">
-            <span id="stat-frames-sent">0 Frames Sent</span>
-            <span class="text-secondary">Spectrum ↑</span>
           </div>
         </div>
       </section>
@@ -586,24 +554,20 @@
 
             <thead>
               <tr
-                class="bg-surface-container-lowest/80 border-b border-outline-variant/60 text-label-sm font-label-sm text-outline uppercase font-mono">
+                class="bg-surface-container-lowest/80 border-b border-outline-variant/60 text-xs font-medium text-outline">
                 <th class="py-3 px-4 w-12 text-center">#</th>
-                <th class="py-3 px-4">Student Details</th>
-                <th class="py-3 px-4">Time Marked</th>
-                <th class="py-3 px-4 text-center">Acoustic Token</th>
-                <th class="py-3 px-4">Verification Channel</th>
+                <th class="py-3 px-4">Student</th>
+                <th class="py-3 px-4">Time</th>
+                <th class="py-3 px-4 text-center">Token</th>
+                <th class="py-3 px-4">Method</th>
                 <th class="py-3 px-4 text-center">Status</th>
               </tr>
             </thead>
 
             <tbody id="roster-tbody" class="divide-y divide-outline-variant/30">
               <tr>
-                <td colspan="6" class="py-12 text-center text-on-surface-variant font-mono">
-                  <div class="flex flex-col items-center justify-center gap-2">
-                    <span class="material-symbols-outlined text-4xl text-secondary animate-pulse">hearing</span>
-                    <span class="text-sm font-semibold text-on-surface">Live Ultrasonic Roster Ready</span>
-                    <span class="text-xs text-outline">No students checked in yet. Waiting for acoustic sync...</span>
-                  </div>
+                <td colspan="6" class="py-10 text-center text-on-surface-variant text-xs">
+                  No attendance records yet.
                 </td>
               </tr>
             </tbody>
